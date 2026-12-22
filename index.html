@@ -1135,30 +1135,35 @@
       }
     }
 
-    // Web Speech API (100% silent - resilient rebuild + backoff + watchdog)
+    // Web Speech API (100% silent - resilient rebuild + result watchdog + periodic cycle)
     let restartTimer = null;
     let watchdogTimer = null;
+    let cycleTimer = null;
     let restartAttempts = 0;
-    let lastSpeechEventAt = 0;
+    let lastResultAt = 0;
+    let lastSessionStartAt = 0;
     let activeRecId = 0;
     let manualStop = false;
 
     function clearSpeechTimers() {
       if (restartTimer) { clearTimeout(restartTimer); restartTimer = null; }
       if (watchdogTimer) { clearInterval(watchdogTimer); watchdogTimer = null; }
+      if (cycleTimer) { clearTimeout(cycleTimer); cycleTimer = null; }
     }
 
     function destroyRecognition() {
       activeRecId++;
       if (recognition) {
-        recognition.onstart = null;
-        recognition.onresult = null;
-        recognition.onerror = null;
-        recognition.onend = null;
-        recognition.onsoundstart = null;
-        recognition.onspeechstart = null;
-        try { recognition.abort(); } catch (_) {}
+        const oldRec = recognition;
         recognition = null;
+        oldRec.onstart = null;
+        oldRec.onresult = null;
+        oldRec.onerror = null;
+        oldRec.onend = null;
+        oldRec.onsoundstart = null;
+        oldRec.onspeechstart = null;
+        try { oldRec.stop(); } catch (_) {}
+        try { oldRec.abort(); } catch (_) {}
       }
     }
 
@@ -1166,13 +1171,31 @@
       if (watchdogTimer) clearInterval(watchdogTimer);
       watchdogTimer = setInterval(() => {
         if (!isListening || manualStop) return;
-        const idleMs = Date.now() - lastSpeechEventAt;
-        // If no speech/result event for ~14s while active, force clean rebuild
-        if (lastSpeechEventAt > 0 && idleMs > 14000) {
-          micStatusText.textContent = '逾時重連中…';
-          scheduleRebuild(350);
+        const now = Date.now();
+        const sinceResult = lastResultAt > 0 ? Math.floor((now - lastResultAt) / 1000) : 0;
+        const sinceStart = lastSessionStartAt > 0 ? now - lastSessionStartAt : 0;
+
+        // Show subtle heartbeat seconds so user can tell if recognition is alive
+        if (micStatus.classList.contains('listening')) {
+          micStatusText.textContent = sinceResult >= 4 ? `追蹤中 (${sinceResult}s)` : '追蹤中…';
         }
-      }, 3000);
+
+        // If no actual recognition result for 10s, or session stuck > 24s without new final/interim results
+        if ((lastResultAt > 0 && now - lastResultAt > 10000) || (lastResultAt === 0 && sinceStart > 9000)) {
+          micStatusText.textContent = '逾時重連中…';
+          scheduleRebuild(250);
+        }
+      }, 2000);
+    }
+
+    function armSoftCycle() {
+      if (cycleTimer) clearTimeout(cycleTimer);
+      // Proactively recycle Chrome/Edge Web Speech stream every 22s to avoid 25-30s silent freeze
+      cycleTimer = setTimeout(() => {
+        if (!isListening || manualStop) return;
+        micStatusText.textContent = '換段重連中…';
+        scheduleRebuild(180);
+      }, 22000);
     }
 
     function scheduleRebuild(delayMs) {
@@ -1181,7 +1204,7 @@
       destroyRecognition();
       const delay = typeof delayMs === 'number'
         ? delayMs
-        : Math.min(4000, 400 * Math.pow(1.6, Math.min(restartAttempts, 5)));
+        : Math.min(2500, 300 * Math.pow(1.4, Math.min(restartAttempts, 5)));
       restartTimer = setTimeout(() => {
         if (!isListening || manualStop) return;
         mountRecognition();
@@ -1208,21 +1231,16 @@
       rec.onstart = () => {
         if (myId !== activeRecId) return;
         restartAttempts = 0;
-        lastSpeechEventAt = Date.now();
+        lastSessionStartAt = Date.now();
         micStatus.classList.add('listening');
         micStatusText.textContent = '追蹤中…';
         toggleMicBtn.textContent = '⏸ 暫停語音';
+        armSoftCycle();
       };
-
-      const touchEvent = () => {
-        if (myId === activeRecId) lastSpeechEventAt = Date.now();
-      };
-      rec.onsoundstart = touchEvent;
-      rec.onspeechstart = touchEvent;
 
       rec.onresult = (event) => {
         if (myId !== activeRecId) return;
-        lastSpeechEventAt = Date.now();
+        lastResultAt = Date.now();
         let interim = '';
         let finalTxt = '';
         for (let i = event.resultIndex; i < event.results.length; i++) {
@@ -1252,19 +1270,21 @@
           toggleMicBtn.textContent = '🎙 開始語音追蹤';
           return;
         }
-        if (e.error === 'network' || e.error === 'audio-capture' || e.error === 'aborted') {
+        // Include no-speech so silent dead streams also recycle cleanly
+        if (e.error === 'network' || e.error === 'audio-capture' || e.error === 'aborted' || e.error === 'no-speech') {
           restartAttempts++;
           micStatusText.textContent = '重連中…';
-          scheduleRebuild();
+          scheduleRebuild(e.error === 'no-speech' ? 220 : undefined);
         }
       };
 
       rec.onend = () => {
         if (myId !== activeRecId) return;
+        if (cycleTimer) { clearTimeout(cycleTimer); cycleTimer = null; }
         if (isListening && !manualStop) {
           restartAttempts++;
           micStatusText.textContent = '重連中…';
-          scheduleRebuild();
+          scheduleRebuild(250);
         } else {
           micStatus.classList.remove('listening');
           micStatusText.textContent = '已暫停';
@@ -1276,14 +1296,15 @@
         rec.start();
       } catch (_) {
         restartAttempts++;
-        scheduleRebuild(600);
+        scheduleRebuild(500);
       }
     }
 
     function startListening() {
       manualStop = false;
       isListening = true;
-      lastSpeechEventAt = Date.now();
+      lastResultAt = Date.now();
+      lastSessionStartAt = Date.now();
       restartAttempts = 0;
       micStatusText.textContent = '啟動中…';
       toggleMicBtn.textContent = '⏸ 暫停語音';
