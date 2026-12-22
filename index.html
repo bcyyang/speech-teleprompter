@@ -1054,6 +1054,7 @@
 
     // Sliding-window fuzzy matcher + Global Jump/Skip Re-sync
     let missCount = 0;
+    let lastJumpAt = 0;
     function matchSpokenText(spokenRaw) {
       const spoken = normalizeText(spokenRaw);
       if (!spoken || tokens.length === 0) return;
@@ -1097,22 +1098,21 @@
 
       // Pass 2: Global fallback search when speaker jumps/skips a whole paragraph
       missCount++;
-      if (tail.length >= 4 && missCount >= 2) {
+      const nowJump = Date.now();
+      if (tail.length >= 6 && missCount >= 4 && (nowJump - lastJumpAt) > 2500) {
         let globalPos = -1;
         let globalBestScore = 0;
         const maxQLen = Math.min(8, tail.length);
-        for (let qLen = maxQLen; qLen >= 4; qLen--) {
+        for (let qLen = maxQLen; qLen >= 6; qLen--) {
           const gram = tail.slice(-qLen);
           for (let i = 0; i <= tokens.length - qLen; i++) {
-            // Skip local area already checked
             if (i >= searchStart && i <= searchEnd) continue;
             let matches = 0;
             for (let j = 0; j < qLen; j++) {
               if (tokens[i + j].norm === gram[j]) matches++;
             }
             const score = matches / qLen;
-            // Require high confidence for a long-distance jump to avoid false jumps
-            if (score >= 0.85) {
+            if (score >= 0.92 && matches >= 6) {
               const total = matches + score;
               if (total > globalBestScore) {
                 globalBestScore = total;
@@ -1120,11 +1120,12 @@
               }
             }
           }
-          if (globalPos !== -1 && globalBestScore >= 4.8) break;
+          if (globalPos !== -1 && globalBestScore >= 6.8) break;
         }
 
         if (globalPos !== -1) {
           missCount = 0;
+          lastJumpAt = nowJump;
           currentIdx = Math.min(tokens.length - 1, globalPos);
           autoFollow = true;
           floatReturnBtn.classList.remove('visible');
@@ -1134,26 +1135,94 @@
       }
     }
 
-    // Web Speech API (100% silent - no audio cues)
-    function initSpeech() {
+    // Web Speech API (100% silent - resilient rebuild + backoff + watchdog)
+    let restartTimer = null;
+    let watchdogTimer = null;
+    let restartAttempts = 0;
+    let lastSpeechEventAt = 0;
+    let activeRecId = 0;
+    let manualStop = false;
+
+    function clearSpeechTimers() {
+      if (restartTimer) { clearTimeout(restartTimer); restartTimer = null; }
+      if (watchdogTimer) { clearInterval(watchdogTimer); watchdogTimer = null; }
+    }
+
+    function destroyRecognition() {
+      activeRecId++;
+      if (recognition) {
+        recognition.onstart = null;
+        recognition.onresult = null;
+        recognition.onerror = null;
+        recognition.onend = null;
+        recognition.onsoundstart = null;
+        recognition.onspeechstart = null;
+        try { recognition.abort(); } catch (_) {}
+        recognition = null;
+      }
+    }
+
+    function startWatchdog() {
+      if (watchdogTimer) clearInterval(watchdogTimer);
+      watchdogTimer = setInterval(() => {
+        if (!isListening || manualStop) return;
+        const idleMs = Date.now() - lastSpeechEventAt;
+        // If no speech/result event for ~14s while active, force clean rebuild
+        if (lastSpeechEventAt > 0 && idleMs > 14000) {
+          micStatusText.textContent = '逾時重連中…';
+          scheduleRebuild(350);
+        }
+      }, 3000);
+    }
+
+    function scheduleRebuild(delayMs) {
+      if (!isListening || manualStop) return;
+      if (restartTimer) clearTimeout(restartTimer);
+      destroyRecognition();
+      const delay = typeof delayMs === 'number'
+        ? delayMs
+        : Math.min(4000, 400 * Math.pow(1.6, Math.min(restartAttempts, 5)));
+      restartTimer = setTimeout(() => {
+        if (!isListening || manualStop) return;
+        mountRecognition();
+      }, delay);
+    }
+
+    function mountRecognition() {
       const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
       if (!SpeechRecognition) {
         alert('您的瀏覽器不支援即時語音辨識，建議使用 Google Chrome 或 Microsoft Edge 開啟此檔案。');
-        return null;
+        isListening = false;
+        return;
       }
+
+      destroyRecognition();
+      const myId = activeRecId;
       const rec = new SpeechRecognition();
+      recognition = rec;
       rec.continuous = true;
       rec.interimResults = true;
+      rec.maxAlternatives = 1;
       rec.lang = langSelect.value;
 
       rec.onstart = () => {
-        isListening = true;
+        if (myId !== activeRecId) return;
+        restartAttempts = 0;
+        lastSpeechEventAt = Date.now();
         micStatus.classList.add('listening');
         micStatusText.textContent = '追蹤中…';
         toggleMicBtn.textContent = '⏸ 暫停語音';
       };
 
+      const touchEvent = () => {
+        if (myId === activeRecId) lastSpeechEventAt = Date.now();
+      };
+      rec.onsoundstart = touchEvent;
+      rec.onspeechstart = touchEvent;
+
       rec.onresult = (event) => {
+        if (myId !== activeRecId) return;
+        lastSpeechEventAt = Date.now();
         let interim = '';
         let finalTxt = '';
         for (let i = event.resultIndex; i < event.results.length; i++) {
@@ -1172,15 +1241,30 @@
       };
 
       rec.onerror = (e) => {
-        if (e.error === 'not-allowed') {
-          micStatusText.textContent = '未授權麥克風';
+        if (myId !== activeRecId) return;
+        if (e.error === 'not-allowed' || e.error === 'service-not-allowed') {
+          manualStop = true;
           isListening = false;
+          clearSpeechTimers();
+          destroyRecognition();
+          micStatus.classList.remove('listening');
+          micStatusText.textContent = '未授權麥克風';
+          toggleMicBtn.textContent = '🎙 開始語音追蹤';
+          return;
+        }
+        if (e.error === 'network' || e.error === 'audio-capture' || e.error === 'aborted') {
+          restartAttempts++;
+          micStatusText.textContent = '重連中…';
+          scheduleRebuild();
         }
       };
 
       rec.onend = () => {
-        if (isListening) {
-          try { rec.start(); } catch (_) {}
+        if (myId !== activeRecId) return;
+        if (isListening && !manualStop) {
+          restartAttempts++;
+          micStatusText.textContent = '重連中…';
+          scheduleRebuild();
         } else {
           micStatus.classList.remove('listening');
           micStatusText.textContent = '已暫停';
@@ -1188,26 +1272,42 @@
         }
       };
 
-      return rec;
+      try {
+        rec.start();
+      } catch (_) {
+        restartAttempts++;
+        scheduleRebuild(600);
+      }
     }
 
     function startListening() {
-      if (!recognition) recognition = initSpeech();
-      if (!recognition) return;
-      recognition.lang = langSelect.value;
+      manualStop = false;
       isListening = true;
-      try { recognition.start(); } catch (_) {}
+      lastSpeechEventAt = Date.now();
+      restartAttempts = 0;
+      micStatusText.textContent = '啟動中…';
+      toggleMicBtn.textContent = '⏸ 暫停語音';
+      mountRecognition();
+      startWatchdog();
     }
 
     function stopListening() {
+      manualStop = true;
       isListening = false;
-      if (recognition) {
-        try { recognition.stop(); } catch (_) {}
-      }
+      clearSpeechTimers();
+      destroyRecognition();
       micStatus.classList.remove('listening');
       micStatusText.textContent = '待機中';
       toggleMicBtn.textContent = '🎙 開始語音追蹤';
     }
+
+    // Rebuild cleanly when tab returns from background (mobile / switching apps)
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'visible' && isListening && !manualStop && prompterView.style.display === 'flex') {
+        lastSpeechEventAt = Date.now();
+        scheduleRebuild(250);
+      }
+    });
 
     toggleMicBtn.addEventListener('click', () => {
       if (isListening) stopListening();
