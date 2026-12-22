@@ -680,7 +680,7 @@
           <span class="status-dot"></span>
           <span id="mic-status-text">待機中</span>
         </span>
-        <span style="font-size:0.75rem;color:#64748b;padding:2px 6px;border:1px solid #263248;border-radius:6px;">v12.2</span>
+        <span style="font-size:0.75rem;color:#64748b;padding:2px 6px;border:1px solid #263248;border-radius:6px;">v12.3</span>
         <span class="timer-pill" id="speech-timer" title="點擊暫停/繼續計時">
           <span id="timer-icon">⏱</span>
           <span id="timer-display">00:00</span>
@@ -927,6 +927,42 @@
       return (str || '').toLowerCase().replace(/[\s，。！？、；：「」『』（）()【】\[\]［］—…‧.,!?;:'"“”‘’]/g, '');
     }
 
+    function jumpAndHardRestart(targetIdx, lineEl) {
+      if (!tokens.length) return;
+      currentIdx = Math.max(0, Math.min(tokens.length - 1, targetIdx));
+      autoFollow = true;
+      floatReturnBtn.classList.remove('visible');
+      updateHighlights();
+      scrollToCurrent(true);
+      saveCheckpoint();
+
+      // Clear residual interim text & match cooldown so old fragments won't jump ahead
+      liveTranscript.textContent = '已從此處重啟辨識…';
+      lastMatchAt = 0;
+
+      // Visual feedback pulse on the clicked line
+      if (lineEl) {
+        lineEl.classList.remove('line-jump-flash');
+        void lineEl.offsetWidth;
+        lineEl.classList.add('line-jump-flash');
+      }
+
+      // Hard-restart Web Speech API immediately from this exact position
+      manualStop = false;
+      isListening = true;
+      const now = Date.now();
+      lastResultAt = now;
+      lastSessionStartAt = now;
+      restartAttempts = 0;
+      clearSpeechTimers();
+      destroyRecognition();
+      micStatus.classList.remove('listening');
+      micStatusText.textContent = '重新啟動中…';
+      toggleMicBtn.textContent = '⏸ 暫停語音';
+      mountRecognition();
+      startWatchdog();
+    }
+
     // Parse script and render DOM
     function buildPrompter(rawText) {
       prompterContent.innerHTML = '';
@@ -998,34 +1034,19 @@
 
               const norm = normalizeChar(ch);
               if (norm) {
+                const tokIdx = tokens.length;
                 tokens.push({ char: ch, norm, el: span, lineEl: p });
+                span.addEventListener('click', (e) => {
+                  e.stopPropagation();
+                  jumpAndHardRestart(tokIdx, p);
+                });
               }
             }
           }
         });
 
         p.addEventListener('click', () => {
-          currentIdx = startTokenIdx;
-          autoFollow = true;
-          floatReturnBtn.classList.remove('visible');
-          updateHighlights();
-          scrollToCurrent(true);
-          saveCheckpoint();
-          // Visual feedback pulse on the clicked line
-          p.classList.remove('line-jump-flash');
-          void p.offsetWidth;
-          p.classList.add('line-jump-flash');
-          // Automatically resume / reconnect voice tracking from this line
-          if (!isListening || manualStop) {
-            startListening();
-          } else {
-            lastResultAt = Date.now();
-            restartAttempts = 0;
-            if (micStatus.classList.contains('listening')) {
-              micStatusText.textContent = '已跳轉，追蹤中…';
-            }
-            scheduleRebuild(80);
-          }
+          jumpAndHardRestart(startTokenIdx, p);
         });
 
         lineEls.push({ el: p, startTokenIdx, endTokenIdx: tokens.length - 1 });
@@ -1180,7 +1201,7 @@
       }
     }
 
-    // Web Speech API (v12.1: tap any line to jump & auto-reconnect tracking)
+    // Web Speech API (v12.3: click any word or sentence to hard-restart voice recognition)
     let restartTimer = null;
     let watchdogTimer = null;
     let restartAttempts = 0;
