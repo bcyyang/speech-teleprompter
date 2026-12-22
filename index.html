@@ -291,8 +291,8 @@
       position: fixed;
       left: 0;
       right: 0;
-      top: 40%;
-      height: 120px;
+      top: 19%;
+      height: 96px;
       transform: translateY(-50%);
       border-top: 1px dashed rgba(56, 189, 248, 0.22);
       border-bottom: 1px dashed rgba(56, 189, 248, 0.22);
@@ -305,7 +305,7 @@
       flex: 1;
       overflow-y: auto;
       scroll-behavior: smooth;
-      padding: 36vh 6vw 55vh;
+      padding: 13vh 6vw 75vh;
       position: relative;
       z-index: 10;
     }
@@ -471,9 +471,46 @@
       pointer-events: none;
     }
 
+
+    /* Timer pill */
+    .timer-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 11px;
+      border-radius: 999px;
+      font-size: 0.92rem;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      background: rgba(56, 189, 248, 0.14);
+      color: #7dd3fc;
+      border: 1px solid rgba(56, 189, 248, 0.4);
+      cursor: pointer;
+      user-select: none;
+      transition: background 0.15s ease, border-color 0.15s ease;
+    }
+    .timer-pill:hover {
+      background: rgba(56, 189, 248, 0.24);
+    }
+    .timer-pill.paused {
+      background: rgba(251, 191, 36, 0.14);
+      color: #fde68a;
+      border-color: rgba(251, 191, 36, 0.45);
+    }
+    .timer-reset-btn {
+      background: transparent;
+      border: none;
+      color: inherit;
+      font-size: 0.85rem;
+      cursor: pointer;
+      padding: 0 2px;
+      opacity: 0.75;
+    }
+    .timer-reset-btn:hover { opacity: 1; }
+
     @media (max-width: 720px) {
       .live-transcript { display: none; }
-      #prompter-scroll { padding: 34vh 4vw 55vh; }
+      #prompter-scroll { padding: 13vh 4vw 75vh; }
       .hint-footer { display: none; }
     }
   </style>
@@ -488,6 +525,10 @@
       </div>
     </div>
 
+    <div id="line-warning" style="display:none; background:rgba(251,191,36,0.16); border:1px solid rgba(251,191,36,0.55); color:#fde68a; border-radius:12px; padding:12px 16px; margin-bottom:16px; font-size:0.92rem; line-height:1.6;">
+      <strong>⚠ 偵測到您正在使用 LINE 內建瀏覽器：</strong><br />
+      LINE 內建瀏覽器會限制麥克風與語音辨識功能。請點選畫面右上角或右下角選單（<strong>⋮</strong> 或 <strong>分享圖示</strong>），選擇<strong>「使用預設瀏覽器開啟」</strong>（Chrome / Edge / Safari），即可正常啟用麥克風追蹤！
+    </div>
     <div class="settings-bar">
       <div class="setting-item">
         <label for="lang-select">辨識語言：</label>
@@ -619,11 +660,17 @@
           <span class="status-dot"></span>
           <span id="mic-status-text">待機中</span>
         </span>
+        <span class="timer-pill" id="speech-timer" title="點擊暫停/繼續計時">
+          <span id="timer-icon">⏱</span>
+          <span id="timer-display">00:00</span>
+          <button class="timer-reset-btn" id="timer-reset-btn" type="button" title="歸零計時">↺</button>
+        </span>
       </div>
       <div class="topbar-right">
         <span class="live-transcript" id="live-transcript">辨識即時文字會顯示在這裡…</span>
         <button class="btn btn-secondary btn-sm" id="font-down-btn" type="button" title="縮小字體">A-</button>
         <button class="btn btn-secondary btn-sm" id="font-up-btn" type="button" title="放大字體">A+</button>
+        <button class="btn btn-secondary btn-sm" id="fullscreen-btn" type="button" title="切換全螢幕 (F)">⛶ 全螢幕</button>
         <button class="btn btn-danger btn-sm" id="reset-progress-btn" type="button">重頭開始</button>
       </div>
     </div>
@@ -638,7 +685,7 @@
     </div>
 
     <button id="float-return-btn" type="button">🎯 回到剛剛念的地方 (C)</button>
-    <div class="hint-footer">快捷鍵：Space 開始/暫停語音 ｜ C 回到剛剛念的地方 ｜ 點擊任一行可直接跳轉</div>
+    <div class="hint-footer">快捷鍵：Space 開始/暫停語音 ｜ C 回到剛剛念的地方 ｜ F 全螢幕 ｜ 點擊任一行可直接跳轉</div>
   </div>
 
   <script>
@@ -797,11 +844,14 @@
       autoFollow = true;
       updateHighlights();
       scrollToCurrent(true);
+      resetTimer();
+      startTimer();
       startListening();
     });
 
     backEditorBtn.addEventListener('click', () => {
       stopListening();
+      pauseTimer();
       prompterView.style.display = 'none';
       editorView.style.display = 'block';
     });
@@ -826,6 +876,7 @@
       floatReturnBtn.classList.remove('visible');
       updateHighlights();
       scrollToCurrent(true);
+      resetTimer();
     });
 
     topReturnBtn.addEventListener('click', returnToCurrent);
@@ -974,7 +1025,7 @@
 
       const containerRect = prompterScroll.getBoundingClientRect();
       const elRect = targetToken.el.getBoundingClientRect();
-      const desiredY = containerRect.top + containerRect.height * 0.38;
+      const desiredY = containerRect.top + containerRect.height * 0.14;
       const delta = elRect.top - desiredY;
 
       if (Math.abs(delta) > 12 || force) {
@@ -1001,20 +1052,21 @@
       }
     }, { passive: true });
 
-    // Sliding-window fuzzy matcher
+    // Sliding-window fuzzy matcher + Global Jump/Skip Re-sync
+    let missCount = 0;
     function matchSpokenText(spokenRaw) {
       const spoken = normalizeText(spokenRaw);
       if (!spoken || tokens.length === 0) return;
 
-      // Use last up to 14 characters for robust context matching
-      const tail = spoken.slice(-14);
+      // Use last up to 16 characters for robust context matching
+      const tail = spoken.slice(-16);
       const searchStart = Math.max(0, currentIdx - 2);
       const searchEnd = Math.min(tokens.length, currentIdx + lookaheadWindow + 8);
 
       let bestPos = -1;
       let bestScore = 0;
 
-      // Try matching suffixes of length 6..2 against the sliding window
+      // Pass 1: Local sliding window (normal reading & small skips)
       for (let qLen = Math.min(6, tail.length); qLen >= 2; qLen--) {
         const gram = tail.slice(-qLen);
         for (let i = searchStart; i <= searchEnd - qLen; i++) {
@@ -1023,7 +1075,6 @@
             if (tokens[i + j].norm === gram[j]) matches++;
           }
           const score = matches / qLen;
-          // Prefer exact/high-ratio matches closest to currentIdx
           if (matches >= Math.min(2, qLen) && score >= 0.75) {
             const distPenalty = Math.max(0, i - currentIdx) * 0.015;
             const total = score * qLen - distPenalty;
@@ -1037,9 +1088,49 @@
       }
 
       if (bestPos !== -1 && bestPos > currentIdx) {
+        missCount = 0;
         currentIdx = Math.min(tokens.length - 1, bestPos);
         updateHighlights();
         if (autoFollow) scrollToCurrent(false);
+        return;
+      }
+
+      // Pass 2: Global fallback search when speaker jumps/skips a whole paragraph
+      missCount++;
+      if (tail.length >= 4 && missCount >= 2) {
+        let globalPos = -1;
+        let globalBestScore = 0;
+        const maxQLen = Math.min(8, tail.length);
+        for (let qLen = maxQLen; qLen >= 4; qLen--) {
+          const gram = tail.slice(-qLen);
+          for (let i = 0; i <= tokens.length - qLen; i++) {
+            // Skip local area already checked
+            if (i >= searchStart && i <= searchEnd) continue;
+            let matches = 0;
+            for (let j = 0; j < qLen; j++) {
+              if (tokens[i + j].norm === gram[j]) matches++;
+            }
+            const score = matches / qLen;
+            // Require high confidence for a long-distance jump to avoid false jumps
+            if (score >= 0.85) {
+              const total = matches + score;
+              if (total > globalBestScore) {
+                globalBestScore = total;
+                globalPos = i + qLen;
+              }
+            }
+          }
+          if (globalPos !== -1 && globalBestScore >= 4.8) break;
+        }
+
+        if (globalPos !== -1) {
+          missCount = 0;
+          currentIdx = Math.min(tokens.length - 1, globalPos);
+          autoFollow = true;
+          floatReturnBtn.classList.remove('visible');
+          updateHighlights();
+          scrollToCurrent(true);
+        }
       }
     }
 
@@ -1123,12 +1214,97 @@
       else startListening();
     });
 
+    const fullscreenBtn = document.getElementById('fullscreen-btn');
+    const lineWarning = document.getElementById('line-warning');
+
+    if (/Line\//i.test(navigator.userAgent)) {
+      if (lineWarning) lineWarning.style.display = 'block';
+    }
+
+    function toggleFullscreen() {
+      if (!document.fullscreenElement) {
+        if (document.documentElement.requestFullscreen) {
+          document.documentElement.requestFullscreen().catch(() => {});
+        }
+      } else {
+        if (document.exitFullscreen) {
+          document.exitFullscreen().catch(() => {});
+        }
+      }
+    }
+
+    if (fullscreenBtn) {
+      fullscreenBtn.addEventListener('click', toggleFullscreen);
+    }
+
+    document.addEventListener('fullscreenchange', () => {
+      if (!fullscreenBtn) return;
+      if (document.fullscreenElement) {
+        fullscreenBtn.textContent = '🗗 退出全螢幕';
+      } else {
+        fullscreenBtn.textContent = '⛶ 全螢幕';
+      }
+    });
+
+
+    // ===== Speech Timer =====
+    const speechTimerEl = document.getElementById('speech-timer');
+    const timerDisplay = document.getElementById('timer-display');
+    const timerResetBtn = document.getElementById('timer-reset-btn');
+    let timerSeconds = 0;
+    let timerInterval = null;
+    let timerRunning = false;
+
+    function formatTime(sec) {
+      const m = String(Math.floor(sec / 60)).padStart(2, '0');
+      const s = String(sec % 60).padStart(2, '0');
+      return m + ':' + s;
+    }
+
+    function startTimer() {
+      if (timerRunning) return;
+      timerRunning = true;
+      speechTimerEl.classList.remove('paused');
+      timerInterval = setInterval(() => {
+        timerSeconds++;
+        timerDisplay.textContent = formatTime(timerSeconds);
+      }, 1000);
+    }
+
+    function pauseTimer() {
+      timerRunning = false;
+      speechTimerEl.classList.add('paused');
+      clearInterval(timerInterval);
+      timerInterval = null;
+    }
+
+    function resetTimer() {
+      pauseTimer();
+      timerSeconds = 0;
+      timerDisplay.textContent = '00:00';
+      if (isListening) startTimer();
+    }
+
+    speechTimerEl.addEventListener('click', (e) => {
+      if (e.target === timerResetBtn) return;
+      if (timerRunning) pauseTimer();
+      else startTimer();
+    });
+
+    timerResetBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      resetTimer();
+    });
+
     // Keyboard shortcuts
     window.addEventListener('keydown', (e) => {
       if (prompterView.style.display !== 'flex') return;
       if (e.key === 'c' || e.key === 'C') {
         e.preventDefault();
         returnToCurrent();
+      } else if (e.key === 'f' || e.key === 'F') {
+        e.preventDefault();
+        toggleFullscreen();
       } else if (e.code === 'Space') {
         e.preventDefault();
         if (isListening) stopListening();
