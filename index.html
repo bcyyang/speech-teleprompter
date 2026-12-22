@@ -1,0 +1,1139 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>智慧語音追蹤讀稿機（基督是我家之主・聖誕見證版）</title>
+  <style>
+    :root {
+      --bg-dark: #0b0f17;
+      --bg-panel: #131a26;
+      --bg-card: #1a2333;
+      --text-main: #f1f5f9;
+      --text-muted: #94a3b8;
+      --text-spoken: #64748b;
+      --accent-blue: #38bdf8;
+      --accent-amber: #fbbf24;
+      --accent-green: #34d399;
+      --accent-pink: #f472b6;
+      --accent-purple: #a78bfa;
+      --accent-red: #f87171;
+      --border: #263248;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: "Noto Sans TC", "PingFang TC", "Microsoft JhengHei", system-ui, -apple-system, sans-serif;
+      background: var(--bg-dark);
+      color: var(--text-main);
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    /* ===== Editor View ===== */
+    #editor-view {
+      max-width: 960px;
+      margin: 0 auto;
+      padding: 20px 20px 32px;
+    }
+
+    .editor-header {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 16px;
+      margin-bottom: 20px;
+      padding-bottom: 16px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .editor-header h1 {
+      font-size: 1.65rem;
+      font-weight: 700;
+      letter-spacing: 0.02em;
+      color: #fff;
+    }
+
+    .editor-header p {
+      color: var(--text-muted);
+      font-size: 0.95rem;
+      margin-top: 6px;
+    }
+
+    .badge-silent {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: rgba(52, 211, 153, 0.14);
+      color: var(--accent-green);
+      border: 1px solid rgba(52, 211, 153, 0.35);
+      padding: 5px 12px;
+      border-radius: 999px;
+      font-size: 0.85rem;
+      font-weight: 600;
+    }
+
+    .settings-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 16px;
+      align-items: center;
+      background: var(--bg-panel);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px 18px;
+      margin-bottom: 18px;
+    }
+
+    .setting-item {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 0.92rem;
+      color: var(--text-muted);
+    }
+
+    .setting-item select,
+    .setting-item input[type="range"] {
+      accent-color: var(--accent-blue);
+    }
+
+    .setting-item select {
+      background: var(--bg-card);
+      color: var(--text-main);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 6px 10px;
+      font-size: 0.9rem;
+    }
+
+    #script-input {
+      width: 100%;
+      height: calc(100vh - 340px);
+      min-height: 220px;
+      max-height: 360px;
+      background: var(--bg-panel);
+      color: var(--text-main);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 18px;
+      font-size: 1rem;
+      line-height: 1.75;
+      font-family: inherit;
+      resize: vertical;
+      outline: none;
+    }
+
+    #script-input:focus {
+      border-color: var(--accent-blue);
+      box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.18);
+    }
+
+    .editor-actions {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      margin-top: 18px;
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      border: none;
+      border-radius: 10px;
+      padding: 11px 20px;
+      font-size: 0.98rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: transform 0.12s ease, opacity 0.15s ease, background 0.15s ease;
+    }
+
+    .btn:active { transform: scale(0.97); }
+    .btn-primary {
+      background: linear-gradient(135deg, #0ea5e9, #2563eb);
+      color: #fff;
+      box-shadow: 0 6px 20px rgba(14, 165, 233, 0.3);
+    }
+    .btn-primary:hover { opacity: 0.94; }
+    .btn-secondary {
+      background: var(--bg-card);
+      color: var(--text-main);
+      border: 1px solid var(--border);
+    }
+    .btn-secondary:hover { background: #222e42; }
+    .btn-danger {
+      background: rgba(248, 113, 113, 0.15);
+      color: var(--accent-red);
+      border: 1px solid rgba(248, 113, 113, 0.4);
+    }
+    .btn-warning {
+      background: rgba(251, 191, 36, 0.16);
+      color: var(--accent-amber);
+      border: 1px solid rgba(251, 191, 36, 0.45);
+    }
+    .btn-sm {
+      padding: 7px 13px;
+      font-size: 0.88rem;
+      border-radius: 8px;
+    }
+
+    .tips-box {
+      margin-top: 20px;
+      background: rgba(56, 189, 248, 0.08);
+      border: 1px solid rgba(56, 189, 248, 0.25);
+      border-radius: 12px;
+      padding: 14px 18px;
+      font-size: 0.9rem;
+      color: #cbd5e1;
+      line-height: 1.7;
+    }
+
+    .tips-box strong { color: var(--accent-blue); }
+
+    /* ===== Prompter View ===== */
+    #prompter-view {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: #05070b;
+      flex-direction: column;
+    }
+
+    .prompter-topbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 10px 18px;
+      background: rgba(15, 23, 42, 0.96);
+      border-bottom: 1px solid var(--border);
+      z-index: 30;
+    }
+
+    .topbar-left, .topbar-right {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .status-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 12px;
+      border-radius: 999px;
+      font-size: 0.88rem;
+      font-weight: 600;
+      background: var(--bg-card);
+      color: var(--text-muted);
+      border: 1px solid var(--border);
+    }
+
+    .status-dot {
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      background: #64748b;
+    }
+
+    .status-pill.listening {
+      color: var(--accent-green);
+      border-color: rgba(52, 211, 153, 0.45);
+      background: rgba(52, 211, 153, 0.12);
+    }
+
+    .status-pill.listening .status-dot {
+      background: var(--accent-green);
+      box-shadow: 0 0 10px var(--accent-green);
+      animation: pulse 1.4s infinite;
+    }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.55; transform: scale(0.85); }
+    }
+
+    .live-transcript {
+      font-size: 0.86rem;
+      color: #cbd5e1;
+      max-width: 340px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      background: rgba(255, 255, 255, 0.05);
+      padding: 6px 10px;
+      border-radius: 8px;
+    }
+
+    .progress-bar-wrap {
+      width: 100%;
+      height: 4px;
+      background: #1e293b;
+    }
+
+    .progress-bar-fill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, var(--accent-blue), var(--accent-green));
+      transition: width 0.25s ease;
+    }
+
+    /* Reading Guide Line */
+    .guide-band {
+      position: fixed;
+      left: 0;
+      right: 0;
+      top: 40%;
+      height: 120px;
+      transform: translateY(-50%);
+      border-top: 1px dashed rgba(56, 189, 248, 0.22);
+      border-bottom: 1px dashed rgba(56, 189, 248, 0.22);
+      background: linear-gradient(to bottom, rgba(56, 189, 248, 0.04), rgba(56, 189, 248, 0.01));
+      pointer-events: none;
+      z-index: 5;
+    }
+
+    #prompter-scroll {
+      flex: 1;
+      overflow-y: auto;
+      scroll-behavior: smooth;
+      padding: 36vh 6vw 55vh;
+      position: relative;
+      z-index: 10;
+    }
+
+    #prompter-content {
+      max-width: 1050px;
+      margin: 0 auto;
+    }
+
+    .episode-heading {
+      margin: 44px 0 22px;
+      padding: 12px 18px;
+      border-radius: 12px;
+      background: linear-gradient(90deg, rgba(167, 139, 250, 0.18), rgba(56, 189, 248, 0.06));
+      border-left: 5px solid var(--accent-purple);
+      font-size: 0.9em;
+      font-weight: 700;
+      color: #e9d5ff;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 12px;
+    }
+
+    .script-line {
+      margin-bottom: 30px;
+      padding: 14px 20px;
+      border-radius: 14px;
+      border-left: 6px solid transparent;
+      line-height: 1.65;
+      transition: background 0.2s ease, opacity 0.2s ease, border-color 0.2s ease;
+      cursor: pointer;
+    }
+
+    .script-line.role-zhongyu { border-left-color: rgba(56, 189, 248, 0.65); }
+    .script-line.role-bicen   { border-left-color: rgba(244, 114, 182, 0.65); }
+    .script-line.role-both    { border-left-color: rgba(52, 211, 153, 0.75); }
+
+    .script-line.line-active {
+      background: rgba(255, 255, 255, 0.045);
+    }
+
+    .script-line.line-spoken {
+      opacity: 0.5;
+    }
+
+    .speaker-badge {
+      display: inline-block;
+      font-size: 0.55em;
+      font-weight: 700;
+      padding: 3px 10px;
+      border-radius: 8px;
+      margin-right: 12px;
+      vertical-align: middle;
+      letter-spacing: 0.04em;
+    }
+
+    .speaker-zhongyu {
+      background: rgba(56, 189, 248, 0.2);
+      color: #7dd3fc;
+      border: 1px solid rgba(56, 189, 248, 0.45);
+    }
+
+    .speaker-bicen {
+      background: rgba(244, 114, 182, 0.2);
+      color: #f9a8d4;
+      border: 1px solid rgba(244, 114, 182, 0.45);
+    }
+
+    .speaker-both {
+      background: rgba(52, 211, 153, 0.2);
+      color: #6ee7b7;
+      border: 1px solid rgba(52, 211, 153, 0.45);
+    }
+
+    .slide-cue {
+      display: inline-block;
+      font-size: 0.5em;
+      font-weight: 700;
+      padding: 3px 10px;
+      border-radius: 999px;
+      margin: 0 6px;
+      vertical-align: middle;
+      background: rgba(251, 191, 36, 0.18);
+      color: #fde68a;
+      border: 1px solid rgba(251, 191, 36, 0.55);
+    }
+
+    /* Three-layer token highlight */
+    .tok {
+      display: inline;
+      padding: 1px 0;
+      border-radius: 5px;
+      transition: color 0.15s ease, background 0.15s ease;
+    }
+
+    .tok.upcoming {
+      color: #f1f5f9;
+    }
+
+    .tok.spoken {
+      color: #64748b;
+    }
+
+    .tok.current {
+      color: #0b0f17;
+      background: var(--accent-amber);
+      font-weight: 800;
+      padding: 2px 4px;
+      box-shadow: 0 0 18px rgba(251, 191, 36, 0.45);
+    }
+
+    .tok.current-tail {
+      color: #fef08a;
+      background: rgba(251, 191, 36, 0.18);
+    }
+
+    /* Floating "Return to current position" button */
+    #float-return-btn {
+      position: fixed;
+      right: 28px;
+      bottom: 28px;
+      z-index: 40;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 14px 22px;
+      border-radius: 999px;
+      border: 2px solid var(--accent-amber);
+      background: rgba(15, 23, 42, 0.95);
+      color: var(--accent-amber);
+      font-size: 1rem;
+      font-weight: 700;
+      cursor: pointer;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.55);
+      opacity: 0;
+      pointer-events: none;
+      transform: translateY(14px);
+      transition: opacity 0.22s ease, transform 0.22s ease, background 0.15s ease;
+    }
+
+    #float-return-btn.visible {
+      opacity: 1;
+      pointer-events: auto;
+      transform: translateY(0);
+    }
+
+    #float-return-btn:hover {
+      background: var(--accent-amber);
+      color: #0b0f17;
+    }
+
+    .hint-footer {
+      position: fixed;
+      left: 20px;
+      bottom: 18px;
+      z-index: 25;
+      font-size: 0.8rem;
+      color: #64748b;
+      background: rgba(5, 7, 11, 0.72);
+      padding: 5px 10px;
+      border-radius: 8px;
+      pointer-events: none;
+    }
+
+    @media (max-width: 720px) {
+      .live-transcript { display: none; }
+      #prompter-scroll { padding: 34vh 4vw 55vh; }
+      .hint-footer { display: none; }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- ===== EDITOR VIEW ===== -->
+  <div id="editor-view">
+    <div class="editor-header">
+      <div>
+        <h1>智慧語音追蹤讀稿機</h1>
+      </div>
+    </div>
+
+    <div class="settings-bar">
+      <div class="setting-item">
+        <label for="lang-select">辨識語言：</label>
+        <select id="lang-select">
+          <option value="zh-TW" selected>繁體中文（台灣）</option>
+          <option value="en-US">English (US)</option>
+        </select>
+      </div>
+      <div class="setting-item">
+        <label for="font-size-range">提詞字級：<strong id="font-size-val">40px</strong></label>
+        <input id="font-size-range" type="range" min="26" max="64" step="2" value="40" />
+      </div>
+      <div class="setting-item">
+        <label for="lookahead-range">容錯視窗：<strong id="lookahead-val">18字</strong></label>
+        <input id="lookahead-range" type="range" min="8" max="35" step="1" value="18" />
+      </div>
+    </div>
+
+    <textarea id="script-input" spellcheck="false">合： 各位弟兄姊妹平安！
+中玉： 13年前的聖誕節，我們曾經站在台上做見證[13年前相片]。那時我們講的是求婚血淚史、房子裝潢的爭執，還有帶小組的辛苦。13 年後我們再度站上台來，年紀增加了13歲，而隨著年紀增長，我們的體力跟服事的力氣，老實說，真的也比以前差。
+碧岑： 對呀！可是很奇妙，從今年年初開始，我們家就一直為著一件事禱告。就是希望在服事上還能使得上一點力。我們跟上帝說：「主啊，我們雖然年紀大了、力氣小了，但看看祢還能怎麼用我們。」
+中玉： 結果我們雖然在教會的服事不多，但平常的見証還是恩典滿滿！今天就來講講上帝讓我們在服事上能盡一份心力的見證。
+碧岑： 對呀，當牧師通知我們要做聖誕節見證的時候，我們第一個念頭是：我們家好像沒有那種八點檔大起大落的劇情，不知道要怎麼說神在我們家做的工。後來牧師提醒我們，今年教會的主題是「基督是我家之主」。
+中玉： 聽到「基督是我家之主」，我們就想到，我們家一直都持守著家庭祭壇。每週禮拜天晚上，我們夫妻會一起分享過去這一週上帝美好的祝福，也為著家人、職場還有教會的肢體代禱。
+碧岑： 只是我們在家庭祭壇上分享的「代禱」與「祝福」，有時候聽起來……嗯，比較像是「驚魂記」。
+中玉：說的沒錯！今天就讓我們從家庭祭壇出發，帶大家看看，在「基督是我家之主」的帶領下，我們經歷了什麼。首先登場的是，【晚餐驚魂記】！
+第一集：晚餐驚魂記（1） A 同學的「七盤壽司」[第二張投影片]
+中玉： 說到「晚餐驚魂記」，第一個登場的不是我本人，而是我的學生，我們就叫他「A 同學」好了。那一年有天傍晚，他心情沮喪的來找我，說他向喜歡的女生告白，結果被拒絕了。
+碧岑： 哎呀，這種劇情在我們家見怪不怪，畢竟當年某人求婚被我拒絕了超過二十次，講到這個「告白失敗經驗談」，我們中玉老師才是權威。
+中玉： 嗯，對，不過……那個是往事了！重點是那天我剛下課，肚子正餓得咕嚕咕嚕叫，正好是晚餐時間，我就想說：「走，老師帶你去吃迴轉壽司！」我是想說化悲憤為力量，嗯，應該是食量，邊吃邊聊幫他轉移注意力。
+碧岑： 結果呢？你們兩個大男人去吃爭鮮，應該疊得像 101 大樓一樣高吧？
+中玉： 並沒有！一坐下來，我看著迴轉台上的鮭魚、鮪魚、海膽……一圈一圈從我面前轉過去，每一盤都在對我招手。可是我旁邊那位 A 同學，眼神死、筷子動都不動，沉浸在失戀的悲傷裡。
+碧岑： 哎唷，人家在難過，你當老師的總不能在旁邊吃吃喝喝吧？
+中玉： 也對！我只好強裝鎮定、一邊聽他講，一邊偷偷摸摸拿個一兩盤壽司。那真的太煎熬了！我表面上要展現陪伴者的樣子，溫柔地安慰他：「沒事的，上帝有祂的美意……」；私底下卻要低頭安慰我的肚子：「沒事的，等一下回家再吃泡麵！」
+碧岑： 哈哈，最後你們兩個到底吃了幾盤？
+中玉： 結帳的時候，服務生走過來數盤子，一臉不可置信的表情，因為兩個人加起來總共只有 7 盤！創下我這輩子吃迴轉壽司的最低紀錄。桌上那七個盤子冷冷清清擺在那裡，看起來不像吃壽司，比較像是在辦『告別式』！
+碧岑： 雖然那天晚上你餓著肚子回家，但其實這就是我們在學校牧養學生最真實的寫照。很多時候，陪學生走過低谷，靠的不是什麼大道理，而是願意陪他坐下來、聽他說話，甚至陪他一起「餓肚子」。
+中玉： 也是沒錯啦！但其實自己肉體也會軟弱，也會肚子餓，但是神要我們放下自己的需要，神也把愛的管道放在這「七盤壽司」裡，讓我陪著孩子們度過心碎的時刻。
+第二集：晚餐驚魂記（2） B 同學的「跳樓驚魂記」[第三張投影片]
+碧岑： 聽完七盤壽司，我已經覺得你當老師夠辛苦了，沒想到「晚餐驚魂記」還有第二集？
+中玉： 對，而且又是晚餐時間！我在學校遇到最多的狀況之一，就是同學之間的感情問題。那一天，B 同學的女朋友突然打 LINE 電話給我，沒有傳字，直接打過來，而且事後證明，真的超級緊急。
+碧岑： 發生什麼事了？聽起來很嚴重耶。
+中玉： 她很慌張地說，她想跟 B 同學分手，結果 B 同學很不甘願，情緒一上來，竟然站在大樓陽台上說：「你要走，我就從這裡跳下去！」
+碧岑： 哇，這哪是感情糾紛，這是直接演起八點檔了吧！那時候你在哪裡？
+中玉： 巧就巧在，那時候我又要去吃飯，又是肚子咕嚕咕嚕的時候！結果我一聽也慌了，趕快請她叫 B 同學來聽電話。
+碧岑： 結果呢？他說什麼？
+中玉：人在氣頭上哪肯聽？我當下其實也不知道該怎麼辦，只好趕緊在心裡向神禱告，求神保守、拯救這個年輕的生命。
+碧岑： 禱告完呢？你想到什麼危機處理妙招？
+中玉： 突然之間，一個很荒謬的念頭跳進我腦海說，「你問他們「吃飽了沒」！」
+碧岑： 喂！人家都快跳樓了，你問人家吃飽了沒？這什麼無厘頭的問候啊！
+中玉： 我心裡也在想啊：「人家要跳樓，我問人家吃飯了沒？會不會太跳痛？」但管不了那麼多了，死馬當活馬醫！我就問他女朋友：「你們吃飯了沒？」她說：「還沒，現在這樣怎麼吃？」我說：「你就跟他說，你肚子餓了，想要他陪你去吃晚餐。」
+碧岑： 結果呢？他真的聽進去了嗎？
+中玉： 神奇的事情發生了！女朋友照著我的話跟他說完，B 同學竟然就從陽台走了進來，真的答應跟她去吃晚餐。而且不是隨便吃吃，兩個人還跑去吃燒肉，最後吃得開開心心！
+碧岑： 哈哈哈哈！這也太神了吧！前一秒還在陽台生死交關，下一秒烤肉吃起來？這是什麼神反轉劇情啊！
+中玉： 其實哪是烤肉的功勞，是上帝在那個緊急時刻，給了一個看似荒唐、卻剛好打中他們需要的提醒。人在情緒的死胡同裡鑽不出來，神卻能用那句簡單的「去吃頓飯吧」，把大腦前額葉緊繃的情緒中斷，讓日常生活的認知功能重新接管，生命就繼續走下去。
+碧岑： 真的，這也是「基督是我家之主」延伸到我們在學校陪伴學生身上的恩典。我們沒有辦法掌控每一個人的情緒，但神掌管生命，連一頓烤肉都能成為祂救人的管道。
+中玉：感謝主！後來這位B同學到了新竹園區工作，我介紹他到新竹浸信會君毅傳道和蔚茜傳道的小組，現在穩定聚會中。
+第三集：晚餐驚魂記（3）C 同學的「暫時停止呼吸」[第四張投影片]
+碧岑： 聽完失戀壽司跟燒肉跳樓，我現在突然覺得，每天傍晚五六點，只要手機一響，我看你心臟馬上就會揪一下。那第三集「暫時停止呼吸」又是怎麼回事？
+中玉： 說也奇怪，這三個事件通通發生在晚餐時間。話說那一天傍晚，我正要去吃晚餐，我的手機又響了，好死不死，對方又有我的 LINE！
+碧岑： 所以……又出事了？
+中玉： 她是我以前學校小組的女同學，我們就叫她 C 同學，她已經畢業在工作了。電話一接起來，她聲音斷斷續續的說她「快。不。能。呼。吸。了」！
+碧岑： 天哪！快不能呼吸了不打 119，打 LINE 給你幹嘛？
+中玉： 我心裡也是這樣想啊！這什麼劇情？這麼危急的時刻，她怎麼會打給我？而且我當下腦袋閃過一個念頭：「萬一她真的怎麼了，我可是她生前最後一通電話聯絡的人，這我跳到黃河也洗不清啊！」所以我二話不說，立刻幫她打 119！
+碧岑： 對，趕快叫救護車最要緊！
+中玉： 結果因為我人在苗栗，119電話一接通，對方傳來：「喂，苗栗消防局你好。」我趕快跟他說有個女生快不能呼吸了。消防員很緊張地說：「好，趕快告訴我地址！」我說：「新竹市……」
+碧岑： 呃……跨縣市報案？
+中玉： 對呀，電話那頭瞬間安靜兩秒，消防員說：「先生，我們這裡是苗栗。」我說：「我知道啊！可是我按 119，119 就轉到你那裡了嘛！」消防員也很無奈，說：「我們苗栗沒辦法開救護車去新竹救人，但我幫你轉接！」
+碧岑： 哈哈，所以你就這樣在晚餐時間，創下了史上第一次跟「苗栗消防局、新竹消防局」三方通話的紀錄？
+中玉： 沒錯！三個人就在線上開起緊急會議。新竹消防局一接起來，劈頭就問：「人在哪裡？」我報了她在新竹辦公室的地址。新竹消防員一聽也納悶了：「這裡是新竹，你怎麼會從苗栗幫她叫救護車？」我心想：「我也想知道啊！可是人家就打電話給我，我能怎麼辦？我當然就是趕快打 119 啊！」
+碧岑： 救護人員一定覺得這通電話案情不單純。
+中玉： 真的！接下來新竹消防員問了一個讓我差點接不下話的問題。
+碧岑： 他說什麼？
+中玉：他說「請問，你跟她是什麼關係？」我的天哪，什麼關係？還有什麼關係？我趕快澄清：「我是她的老師！大學老師！」結果他緊接著又問第二題：「那她在新竹怎麼會打電話給你？」
+碧岑： 這題你怎麼答？總不能說「因為老師看起來比較像 119」吧？
+中玉： 我心裡也在吶悶：「我也不知道啊！我又不是急診室！」最後我只好跟消防員說：「她是我們以前學校小組裡的成員，總之她有我的 LINE！」還好救人第一，新竹消防隊很快就派出救護車趕到現場，順利處理完畢，平安無事。那次真的嚇得我連晚餐都吃不下了！
+碧岑： 雖然這三個「晚餐驚魂記」講起來很好笑，每次都把你老人家嚇出一身冷汗，但每次在禮拜天晚上的家庭祭壇，我們為這些孩子禱告的時候，心裡其實都很感動。因為這些孩子在最無助、最失控、甚至快喘不過氣的時候，第一個想到要抓的人，竟然是他們的老師——這代表在他們心裡，我們是一個「安全、可信任」的避風港。
+中玉： 也是啦！其實我們哪有什麼超能力？我們能做的，不過就是接電話、陪吃飯、要不就打一通 119，然後在背後不斷地為他們禱告。
+碧岑：而且說到為學生禱告，就不得不提你在學校的另一個奇妙經歷。【學校啟發社團的成立】！
+第四集：啟發社團成立經歷[第五張投影片]
+中玉： 講完驚心動魄的「晚餐驚魂記」，接下來要來講講，上帝如何在我們學校的校園裡，從清零到開花。
+碧岑： 說到校園小組，我記得以前疫情前你在學校是有成立小組的：可是疫情一過，以前的組員都畢業了，變成「直接清零」。那時候真的很冷清，連個影子都沒有。
+中玉： 對啊，組員全都畢業，小組直接歸零！那時候我們就在每週的家庭祭壇裡，一直為這件事禱告，求神讓我們能夠再度在校園裡成立小組。
+碧岑： 禱告了好一陣子，終於開始有動靜了，只是剛開始來的人有點特別，對吧。
+中玉：對呀！後來正好學校負責特殊學生的「資源教室」，轉介了幾位資源生過來，我們的小組就這樣開張了。這些孩子有的有情緒上的困擾，有的在學習上有障礙，有的是人際上有困難。
+碧岑： 喔，那一定很特別吧。
+中玉： 剛開始聚會的時候，那個畫面真的有點「奇幻」！我記得有一位同學，從頭到尾頭都低低的、一句話也不說，可是他雙手一直在變魔術；另一位同學，看到人就會一直大聲講話，完全不管周遭人的眼光；還有一位，超喜歡講各種奇怪的梗！什麼I will send you to Jesus！ 還有耶穌被釘十字架，猜一個成語。
+碧岑：什麼成語？
+中玉： 被人看穿手腳。
+碧岑： 誒，這點，聽起來好像跟某位教授有點像？
+中玉： 喂，他們比我厲害太多！但是就這樣，我們「七零八落地」地把這個團體撐了起來。老實說，那段時間我一度也滿灰心的，因為裡面的成員實在太特殊了，我心裡一直在想：「我到底要怎麼跟他們講耶穌啊？」
+碧岑： 後來呢？
+中玉： 後來在因緣際會下，我認識了苗栗一位傳道人，他非常願意委身，每個禮拜都陪我們一起在小組裡服事。有了他的陪伴跟同工，慢慢地，人數開始變多，聚會也穩定了下來，我們甚至還辦了許多活動。［第六張投影片］
+碧岑： 為了避免像上次疫情那樣，組員一畢業就出現斷層，你們後來做了一個很大的決定，對吧？
+中玉： 對！我們居然跑去申請成立正式的「學校社團」，而且就在今年，社團正式開始運作了！想到這裡真的非常感謝神。現在社團裡的成員，他們會自己預備社課、設計破冰遊戲、分配任務、彼此分享，還會乖乖記錄代禱事項，一起禱告！
+碧岑： 看着他們這樣一步一步長大，真的會覺得這一切都是神在動工。神在校園裡興起了一批很寶貴的學生。
+中玉： 沒錯。上帝看人跟我們不一樣，祂不看這些成員在世人眼中是不是「很優秀、很完美」，而是看他們願不願意委身、願不願意愛人、願不願意愛神。
+碧岑：就像 13 年前我們在見證裡說的，我們自己其實也很軟弱、很普通，但當我們把家交給神、把校園交給神，祂就把「基督是我家之主」的平安與盼望，帶進了每一個生命裡。
+中玉： 是的， 13 年後，我們沒有變成什麼大人物，只是變成「在晚餐時間隨時準備接緊急電話跟陪學生吃壽司」。
+碧岑： 哈哈，聽起來怎麼覺得你的生活好像更忙、更刺激了？不過老實說，不管是 13 年前還是 13 年後，我們最深的體會都是一樣的：上帝不看我們有多厲害、多優秀，只看我們願不願意把家交給祂、願不願意在軟弱裡繼續往前走。
+中玉： 因為「基督是我家之主」，所以就算遇到突發狀況、就算起初手足無措，但祂都能在裡面動工，給我們力量與平安。
+碧岑：最後，就讓我們用 13 年前那段我們最喜歡的話，把祝福送給大家——［第七張投影片］
+中玉： 「神未曾應許，天色常藍，人生的路途，花香常漫。」
+碧岑： 「神卻曾應許，生活有力，行路有亮光，作工得息。」
+合： 願大家都領受耶穌的祝福，恩典滿滿，聖誕快樂！</textarea>
+
+    <div class="editor-actions">
+      <button class="btn btn-secondary" id="reset-sample-btn" type="button">還原預設講稿</button>
+      <button class="btn btn-primary" id="enter-prompter-btn" type="button">▶ 進入提詞模式</button>
+    </div>
+
+    <div class="tips-box">
+      <strong>使用小提醒：</strong><br />
+      • 建議使用 <strong>Google Chrome</strong> 或 <strong>Microsoft Edge</strong> 開啟此檔案，並在首次點擊「開始語音追蹤」時允許麥克風權限。<br />
+      • 系統會<strong>自動忽略角色名（中玉／碧岑／合）與投影片提示（如 [第二張投影片]）</strong>，上台時就算跳過幾個字，也能靠上下文繼續追蹤。<br />
+      • 不小心滑到其他段落時，只要按右下角浮現的 <strong>「🎯 回到剛剛念的地方」</strong>，或直接按鍵盤 <strong><code>C</code></strong> 鍵，就能一鍵飛回剛才念到的位置。<br />
+      • 在提詞畫面中<strong>直接點擊任一行</strong>，即可手動將追蹤起點切換到該行。
+    </div>
+  </div>
+
+  <!-- ===== PROMPTER VIEW ===== -->
+  <div id="prompter-view">
+    <div class="prompter-topbar">
+      <div class="topbar-left">
+        <button class="btn btn-secondary btn-sm" id="back-editor-btn" type="button">← 返回編輯</button>
+        <button class="btn btn-primary btn-sm" id="toggle-mic-btn" type="button">🎙 開始語音追蹤</button>
+        <button class="btn btn-warning btn-sm" id="top-return-btn" type="button">🎯 回到剛剛念的地方</button>
+        <span class="status-pill" id="mic-status">
+          <span class="status-dot"></span>
+          <span id="mic-status-text">待機中</span>
+        </span>
+      </div>
+      <div class="topbar-right">
+        <span class="live-transcript" id="live-transcript">辨識即時文字會顯示在這裡…</span>
+        <button class="btn btn-secondary btn-sm" id="font-down-btn" type="button" title="縮小字體">A-</button>
+        <button class="btn btn-secondary btn-sm" id="font-up-btn" type="button" title="放大字體">A+</button>
+        <button class="btn btn-danger btn-sm" id="reset-progress-btn" type="button">重頭開始</button>
+      </div>
+    </div>
+    <div class="progress-bar-wrap">
+      <div class="progress-bar-fill" id="progress-fill"></div>
+    </div>
+
+    <div class="guide-band"></div>
+
+    <div id="prompter-scroll">
+      <div id="prompter-content"></div>
+    </div>
+
+    <button id="float-return-btn" type="button">🎯 回到剛剛念的地方 (C)</button>
+    <div class="hint-footer">快捷鍵：Space 開始/暫停語音 ｜ C 回到剛剛念的地方 ｜ 點擊任一行可直接跳轉</div>
+  </div>
+
+  <script>
+    const DEFAULT_SCRIPT = `合： 各位弟兄姊妹平安！
+中玉： 13年前的聖誕節，我們曾經站在台上做見證[13年前相片]。那時我們講的是求婚血淚史、房子裝潢的爭執，還有帶小組的辛苦。13 年後我們再度站上台來，年紀增加了13歲，而隨著年紀增長，我們的體力跟服事的力氣，老實說，真的也比以前差。
+碧岑： 對呀！可是很奇妙，從今年年初開始，我們家就一直為著一件事禱告。就是希望在服事上還能使得上一點力。我們跟上帝說：「主啊，我們雖然年紀大了、力氣小了，但看看祢還能怎麼用我們。」
+中玉： 結果我們雖然在教會的服事不多，但平常的見証還是恩典滿滿！今天就來講講上帝讓我們在服事上能盡一份心力的見證。
+碧岑： 對呀，當牧師通知我們要做聖誕節見證的時候，我們第一個念頭是：我們家好像沒有那種八點檔大起大落的劇情，不知道要怎麼說神在我們家做的工。後來牧師提醒我們，今年教會的主題是「基督是我家之主」。
+中玉： 聽到「基督是我家之主」，我們就想到，我們家一直都持守著家庭祭壇。每週禮拜天晚上，我們夫妻會一起分享過去這一週上帝美好的祝福，也為著家人、職場還有教會的肢體代禱。
+碧岑： 只是我們在家庭祭壇上分享的「代禱」與「祝福」，有時候聽起來……嗯，比較像是「驚魂記」。
+中玉：說的沒錯！今天就讓我們從家庭祭壇出發，帶大家看看，在「基督是我家之主」的帶領下，我們經歷了什麼。首先登場的是，【晚餐驚魂記】！
+第一集：晚餐驚魂記（1） A 同學的「七盤壽司」[第二張投影片]
+中玉： 說到「晚餐驚魂記」，第一個登場的不是我本人，而是我的學生，我們就叫他「A 同學」好了。那一年有天傍晚，他心情沮喪的來找我，說他向喜歡的女生告白，結果被拒絕了。
+碧岑： 哎呀，這種劇情在我們家見怪不怪，畢竟當年某人求婚被我拒絕了超過二十次，講到這個「告白失敗經驗談」，我們中玉老師才是權威。
+中玉： 嗯，對，不過……那個是往事了！重點是那天我剛下課，肚子正餓得咕嚕咕嚕叫，正好是晚餐時間，我就想說：「走，老師帶你去吃迴轉壽司！」我是想說化悲憤為力量，嗯，應該是食量，邊吃邊聊幫他轉移注意力。
+碧岑： 結果呢？你們兩個大男人去吃爭鮮，應該疊得像 101 大樓一樣高吧？
+中玉： 並沒有！一坐下來，我看著迴轉台上的鮭魚、鮪魚、海膽……一圈一圈從我面前轉過去，每一盤都在對我招手。可是我旁邊那位 A 同學，眼神死、筷子動都不動，沉浸在失戀的悲傷裡。
+碧岑： 哎唷，人家在難過，你當老師的總不能在旁邊吃吃喝喝吧？
+中玉： 也對！我只好強裝鎮定、一邊聽他講，一邊偷偷摸摸拿個一兩盤壽司。那真的太煎熬了！我表面上要展現陪伴者的樣子，溫柔地安慰他：「沒事的，上帝有祂的美意……」；私底下卻要低頭安慰我的肚子：「沒事的，等一下回家再吃泡麵！」
+碧岑： 哈哈，最後你們兩個到底吃了幾盤？
+中玉： 結帳的時候，服務生走過來數盤子，一臉不可置信的表情，因為兩個人加起來總共只有 7 盤！創下我這輩子吃迴轉壽司的最低紀錄。桌上那七個盤子冷冷清清擺在那裡，看起來不像吃壽司，比較像是在辦『告別式』！
+碧岑： 雖然那天晚上你餓著肚子回家，但其實這就是我們在學校牧養學生最真實的寫照。很多時候，陪學生走過低谷，靠的不是什麼大道理，而是願意陪他坐下來、聽他說話，甚至陪他一起「餓肚子」。
+中玉： 也是沒錯啦！但其實自己肉體也會軟弱，也會肚子餓，但是神要我們放下自己的需要，神也把愛的管道放在這「七盤壽司」裡，讓我陪著孩子們度過心碎的時刻。
+第二集：晚餐驚魂記（2） B 同學的「跳樓驚魂記」[第三張投影片]
+碧岑： 聽完七盤壽司，我已經覺得你當老師夠辛苦了，沒想到「晚餐驚魂記」還有第二集？
+中玉： 對，而且又是晚餐時間！我在學校遇到最多的狀況之一，就是同學之間的感情問題。那一天，B 同學的女朋友突然打 LINE 電話給我，沒有傳字，直接打過來，而且事後證明，真的超級緊急。
+碧岑： 發生什麼事了？聽起來很嚴重耶。
+中玉： 她很慌張地說，她想跟 B 同學分手，結果 B 同學很不甘願，情緒一上來，竟然站在大樓陽台上說：「你要走，我就從這裡跳下去！」
+碧岑： 哇，這哪是感情糾紛，這是直接演起八點檔了吧！那時候你在哪裡？
+中玉： 巧就巧在，那時候我又要去吃飯，又是肚子咕嚕咕嚕的時候！結果我一聽也慌了，趕快請她叫 B 同學來聽電話。
+碧岑： 結果呢？他說什麼？
+中玉：人在氣頭上哪肯聽？我當下其實也不知道該怎麼辦，只好趕緊在心裡向神禱告，求神保守、拯救這個年輕的生命。
+碧岑： 禱告完呢？你想到什麼危機處理妙招？
+中玉： 突然之間，一個很荒謬的念頭跳進我腦海說，「你問他們「吃飽了沒」！」
+碧岑： 喂！人家都快跳樓了，你問人家吃飽了沒？這什麼無厘頭的問候啊！
+中玉： 我心裡也在想啊：「人家要跳樓，我問人家吃飯了沒？會不會太跳痛？」但管不了那麼多了，死馬當活馬醫！我就問他女朋友：「你們吃飯了沒？」她說：「還沒，現在這樣怎麼吃？」我說：「你就跟他說，你肚子餓了，想要他陪你去吃晚餐。」
+碧岑： 結果呢？他真的聽進去了嗎？
+中玉： 神奇的事情發生了！女朋友照著我的話跟他說完，B 同學竟然就從陽台走了進來，真的答應跟她去吃晚餐。而且不是隨便吃吃，兩個人還跑去吃燒肉，最後吃得開開心心！
+碧岑： 哈哈哈哈！這也太神了吧！前一秒還在陽台生死交關，下一秒烤肉吃起來？這是什麼神反轉劇情啊！
+中玉： 其實哪是烤肉的功勞，是上帝在那個緊急時刻，給了一個看似荒唐、卻剛好打中他們需要的提醒。人在情緒的死胡同裡鑽不出來，神卻能用那句簡單的「去吃頓飯吧」，把大腦前額葉緊繃的情緒中斷，讓日常生活的認知功能重新接管，生命就繼續走下去。
+碧岑： 真的，這也是「基督是我家之主」延伸到我們在學校陪伴學生身上的恩典。我們沒有辦法掌控每一個人的情緒，但神掌管生命，連一頓烤肉都能成為祂救人的管道。
+中玉：感謝主！後來這位B同學到了新竹園區工作，我介紹他到新竹浸信會君毅傳道和蔚茜傳道的小組，現在穩定聚會中。
+第三集：晚餐驚魂記（3）C 同學的「暫時停止呼吸」[第四張投影片]
+碧岑： 聽完失戀壽司跟燒肉跳樓，我現在突然覺得，每天傍晚五六點，只要手機一響，我看你心臟馬上就會揪一下。那第三集「暫時停止呼吸」又是怎麼回事？
+中玉： 說也奇怪，這三個事件通通發生在晚餐時間。話說那一天傍晚，我正要去吃晚餐，我的手機又響了，好死不死，對方又有我的 LINE！
+碧岑： 所以……又出事了？
+中玉： 她是我以前學校小組的女同學，我們就叫她 C 同學，她已經畢業在工作了。電話一接起來，她聲音斷斷續續的說她「快。不。能。呼。吸。了」！
+碧岑： 天哪！快不能呼吸了不打 119，打 LINE 給你幹嘛？
+中玉： 我心裡也是這樣想啊！這什麼劇情？這麼危急的時刻，她怎麼會打給我？而且我當下腦袋閃過一個念頭：「萬一她真的怎麼了，我可是她生前最後一通電話聯絡的人，這我跳到黃河也洗不清啊！」所以我二話不說，立刻幫她打 119！
+碧岑： 對，趕快叫救護車最要緊！
+中玉： 結果因為我人在苗栗，119電話一接通，對方傳來：「喂，苗栗消防局你好。」我趕快跟他說有個女生快不能呼吸了。消防員很緊張地說：「好，趕快告訴我地址！」我說：「新竹市……」
+碧岑： 呃……跨縣市報案？
+中玉： 對呀，電話那頭瞬間安靜兩秒，消防員說：「先生，我們這裡是苗栗。」我說：「我知道啊！可是我按 119，119 就轉到你那裡了嘛！」消防員也很無奈，說：「我們苗栗沒辦法開救護車去新竹救人，但我幫你轉接！」
+碧岑： 哈哈，所以你就這樣在晚餐時間，創下了史上第一次跟「苗栗消防局、新竹消防局」三方通話的紀錄？
+中玉： 沒錯！三個人就在線上開起緊急會議。新竹消防局一接起來，劈頭就問：「人在哪裡？」我報了她在新竹辦公室的地址。新竹消防員一聽也納悶了：「這裡是新竹，你怎麼會從苗栗幫她叫救護車？」我心想：「我也想知道啊！可是人家就打電話給我，我能怎麼辦？我當然就是趕快打 119 啊！」
+碧岑： 救護人員一定覺得這通電話案情不單純。
+中玉： 真的！接下來新竹消防員問了一個讓我差點接不下話的問題。
+碧岑： 他說什麼？
+中玉：他說「請問，你跟她是什麼關係？」我的天哪，什麼關係？還有什麼關係？我趕快澄清：「我是她的老師！大學老師！」結果他緊接著又問第二題：「那她在新竹怎麼會打電話給你？」
+碧岑： 這題你怎麼答？總不能說「因為老師看起來比較像 119」吧？
+中玉： 我心裡也在吶悶：「我也不知道啊！我又不是急診室！」最後我只好跟消防員說：「她是我們以前學校小組裡的成員，總之她有我的 LINE！」還好救人第一，新竹消防隊很快就派出救護車趕到現場，順利處理完畢，平安無事。那次真的嚇得我連晚餐都吃不下了！
+碧岑： 雖然這三個「晚餐驚魂記」講起來很好笑，每次都把你老人家嚇出一身冷汗，但每次在禮拜天晚上的家庭祭壇，我們為這些孩子禱告的時候，心裡其實都很感動。因為這些孩子在最無助、最失控、甚至快喘不過氣的時候，第一個想到要抓的人，竟然是他們的老師——這代表在他們心裡，我們是一個「安全、可信任」的避風港。
+中玉： 也是啦！其實我們哪有什麼超能力？我們能做的，不過就是接電話、陪吃飯、要不就打一通 119，然後在背後不斷地為他們禱告。
+碧岑：而且說到為學生禱告，就不得不提你在學校的另一個奇妙經歷。【學校啟發社團的成立】！
+第四集：啟發社團成立經歷[第五張投影片]
+中玉： 講完驚心動魄的「晚餐驚魂記」，接下來要來講講，上帝如何在我們學校的校園裡，從清零到開花。
+碧岑： 說到校園小組，我記得以前疫情前你在學校是有成立小組的：可是疫情一過，以前的組員都畢業了，變成「直接清零」。那時候真的很冷清，連個影子都沒有。
+中玉： 對啊，組員全都畢業，小組直接歸零！那時候我們就在每週的家庭祭壇裡，一直為這件事禱告，求神讓我們能夠再度在校園裡成立小組。
+碧岑： 禱告了好一陣子，終於開始有動靜了，只是剛開始來的人有點特別，對吧。
+中玉：對呀！後來正好學校負責特殊學生的「資源教室」，轉介了幾位資源生過來，我們的小組就這樣開張了。這些孩子有的有情緒上的困擾，有的在學習上有障礙，有的是人際上有困難。
+碧岑： 喔，那一定很特別吧。
+中玉： 剛開始聚會的時候，那個畫面真的有點「奇幻」！我記得有一位同學，從頭到尾頭都低低的、一句話也不說，可是他雙手一直在變魔術；另一位同學，看到人就會一直大聲講話，完全不管周遭人的眼光；還有一位，超喜歡講各種奇怪的梗！什麼I will send you to Jesus！ 還有耶穌被釘十字架，猜一個成語。
+碧岑：什麼成語？
+中玉： 被人看穿手腳。
+碧岑： 誒，這點，聽起來好像跟某位教授有點像？
+中玉： 喂，他們比我厲害太多！但是就這樣，我們「七零八落地」地把這個團體撐了起來。老實說，那段時間我一度也滿灰心的，因為裡面的成員實在太特殊了，我心裡一直在想：「我到底要怎麼跟他們講耶穌啊？」
+碧岑： 後來呢？
+中玉： 後來在因緣際會下，我認識了苗栗一位傳道人，他非常願意委身，每個禮拜都陪我們一起在小組裡服事。有了他的陪伴跟同工，慢慢地，人數開始變多，聚會也穩定了下來，我們甚至還辦了許多活動。［第六張投影片］
+碧岑： 為了避免像上次疫情那樣，組員一畢業就出現斷層，你們後來做了一個很大的決定，對吧？
+中玉： 對！我們居然跑去申請成立正式的「學校社團」，而且就在今年，社團正式開始運作了！想到這裡真的非常感謝神。現在社團裡的成員，他們會自己預備社課、設計破冰遊戲、分配任務、彼此分享，還會乖乖記錄代禱事項，一起禱告！
+碧岑： 看着他們這樣一步一步長大，真的會覺得這一切都是神在動工。神在校園裡興起了一批很寶貴的學生。
+中玉： 沒錯。上帝看人跟我們不一樣，祂不看這些成員在世人眼中是不是「很優秀、很完美」，而是看他們願不願意委身、願不願意愛人、願不願意愛神。
+碧岑：就像 13 年前我們在見證裡說的，我們自己其實也很軟弱、很普通，但當我們把家交給神、把校園交給神，祂就把「基督是我家之主」的平安與盼望，帶進了每一個生命裡。
+中玉： 是的， 13 年後，我們沒有變成什麼大人物，只是變成「在晚餐時間隨時準備接緊急電話跟陪學生吃壽司」。
+碧岑： 哈哈，聽起來怎麼覺得你的生活好像更忙、更刺激了？不過老實說，不管是 13 年前還是 13 年後，我們最深的體會都是一樣的：上帝不看我們有多厲害、多優秀，只看我們願不願意把家交給祂、願不願意在軟弱裡繼續往前走。
+中玉： 因為「基督是我家之主」，所以就算遇到突發狀況、就算起初手足無措，但祂都能在裡面動工，給我們力量與平安。
+碧岑：最後，就讓我們用 13 年前那段我們最喜歡的話，把祝福送給大家——［第七張投影片］
+中玉： 「神未曾應許，天色常藍，人生的路途，花香常漫。」
+碧岑： 「神卻曾應許，生活有力，行路有亮光，作工得息。」
+合： 願大家都領受耶穌的祝福，恩典滿滿，聖誕快樂！`;
+
+    // DOM elements
+    const editorView = document.getElementById('editor-view');
+    const prompterView = document.getElementById('prompter-view');
+    const scriptInput = document.getElementById('script-input');
+    const langSelect = document.getElementById('lang-select');
+    const fontSizeRange = document.getElementById('font-size-range');
+    const fontSizeVal = document.getElementById('font-size-val');
+    const lookaheadRange = document.getElementById('lookahead-range');
+    const lookaheadVal = document.getElementById('lookahead-val');
+    const resetSampleBtn = document.getElementById('reset-sample-btn');
+    const enterPrompterBtn = document.getElementById('enter-prompter-btn');
+
+    const backEditorBtn = document.getElementById('back-editor-btn');
+    const toggleMicBtn = document.getElementById('toggle-mic-btn');
+    const topReturnBtn = document.getElementById('top-return-btn');
+    const floatReturnBtn = document.getElementById('float-return-btn');
+    const micStatus = document.getElementById('mic-status');
+    const micStatusText = document.getElementById('mic-status-text');
+    const liveTranscript = document.getElementById('live-transcript');
+    const fontDownBtn = document.getElementById('font-down-btn');
+    const fontUpBtn = document.getElementById('font-up-btn');
+    const resetProgressBtn = document.getElementById('reset-progress-btn');
+    const progressFill = document.getElementById('progress-fill');
+    const prompterScroll = document.getElementById('prompter-scroll');
+    const prompterContent = document.getElementById('prompter-content');
+
+    // Init
+    scriptInput.value = DEFAULT_SCRIPT;
+    let fontSize = parseInt(fontSizeRange.value, 10);
+    let lookaheadWindow = parseInt(lookaheadRange.value, 10);
+
+    // State
+    let tokens = [];      // { char, norm, el, lineIdx }
+    let lineEls = [];
+    let currentIdx = 0;   // index into tokens
+    let autoFollow = true;
+    let programScrolling = false;
+    let scrollTimer = null;
+
+    let recognition = null;
+    let isListening = false;
+    let lastInterimNorm = '';
+
+    fontSizeRange.addEventListener('input', () => {
+      fontSize = parseInt(fontSizeRange.value, 10);
+      fontSizeVal.textContent = fontSize + 'px';
+      prompterContent.style.fontSize = fontSize + 'px';
+    });
+
+    lookaheadRange.addEventListener('input', () => {
+      lookaheadWindow = parseInt(lookaheadRange.value, 10);
+      lookaheadVal.textContent = lookaheadWindow + '字';
+    });
+
+    resetSampleBtn.addEventListener('click', () => {
+      scriptInput.value = DEFAULT_SCRIPT;
+    });
+
+    enterPrompterBtn.addEventListener('click', () => {
+      buildPrompter(scriptInput.value);
+      editorView.style.display = 'none';
+      prompterView.style.display = 'flex';
+      prompterContent.style.fontSize = fontSize + 'px';
+      currentIdx = 0;
+      autoFollow = true;
+      updateHighlights();
+      scrollToCurrent(true);
+    });
+
+    backEditorBtn.addEventListener('click', () => {
+      stopListening();
+      prompterView.style.display = 'none';
+      editorView.style.display = 'block';
+    });
+
+    fontDownBtn.addEventListener('click', () => {
+      fontSize = Math.max(22, fontSize - 4);
+      fontSizeRange.value = fontSize;
+      fontSizeVal.textContent = fontSize + 'px';
+      prompterContent.style.fontSize = fontSize + 'px';
+    });
+
+    fontUpBtn.addEventListener('click', () => {
+      fontSize = Math.min(72, fontSize + 4);
+      fontSizeRange.value = fontSize;
+      fontSizeVal.textContent = fontSize + 'px';
+      prompterContent.style.fontSize = fontSize + 'px';
+    });
+
+    resetProgressBtn.addEventListener('click', () => {
+      currentIdx = 0;
+      autoFollow = true;
+      floatReturnBtn.classList.remove('visible');
+      updateHighlights();
+      scrollToCurrent(true);
+    });
+
+    topReturnBtn.addEventListener('click', returnToCurrent);
+    floatReturnBtn.addEventListener('click', returnToCurrent);
+
+    function returnToCurrent() {
+      autoFollow = true;
+      floatReturnBtn.classList.remove('visible');
+      scrollToCurrent(true);
+    }
+
+    // Normalize character for fuzzy matching (ignore punctuation & spaces)
+    function normalizeChar(ch) {
+      return ch.toLowerCase().replace(/[\s，。！？、；：「」『』（）()【】\[\]［］—…‧.,!?;:'"“”‘’]/g, '');
+    }
+
+    function normalizeText(str) {
+      return (str || '').toLowerCase().replace(/[\s，。！？、；：「」『』（）()【】\[\]［］—…‧.,!?;:'"“”‘’]/g, '');
+    }
+
+    // Parse script and render DOM
+    function buildPrompter(rawText) {
+      prompterContent.innerHTML = '';
+      tokens = [];
+      lineEls = [];
+
+      const lines = rawText.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+
+      lines.forEach((line, lineIdx) => {
+        // Episode heading check
+        if (/^第[一二三四五六七八九十0-9]+集[：:]/.test(line)) {
+          const h = document.createElement('div');
+          h.className = 'episode-heading';
+          const parts = line.split(/(\[[^\]]+\]|［[^］]+］)/g);
+          parts.forEach(part => {
+            if (!part) return;
+            if (/^(\[.*\]|［.*］)$/.test(part)) {
+              const cue = document.createElement('span');
+              cue.className = 'slide-cue';
+              cue.textContent = '🎞 ' + part.slice(1, -1);
+              h.appendChild(cue);
+            } else {
+              h.appendChild(document.createTextNode(part));
+            }
+          });
+          prompterContent.appendChild(h);
+          return;
+        }
+
+        const p = document.createElement('div');
+        p.className = 'script-line';
+
+        // Speaker detection
+        let body = line;
+        const m = line.match(/^(中玉|碧岑|合)[：:]\s*(.*)$/);
+        if (m) {
+          const speaker = m[1];
+          body = m[2];
+          const badge = document.createElement('span');
+          badge.className = 'speaker-badge ' + (
+            speaker === '中玉' ? 'speaker-zhongyu' :
+            speaker === '碧岑' ? 'speaker-bicen' : 'speaker-both'
+          );
+          badge.textContent = speaker;
+          p.appendChild(badge);
+          p.classList.add(
+            speaker === '中玉' ? 'role-zhongyu' :
+            speaker === '碧岑' ? 'role-bicen' : 'role-both'
+          );
+        }
+
+        const startTokenIdx = tokens.length;
+
+        // Split by slide cues [...] or ［...］ so cues are excluded from voice matching
+        const segments = body.split(/(\[[^\]]+\]|［[^］]+］)/g);
+        segments.forEach(seg => {
+          if (!seg) return;
+          if (/^(\[.*\]|［.*］)$/.test(seg)) {
+            const cue = document.createElement('span');
+            cue.className = 'slide-cue';
+            cue.textContent = '🎞 ' + seg.slice(1, -1);
+            p.appendChild(cue);
+          } else {
+            for (const ch of seg) {
+              const span = document.createElement('span');
+              span.className = 'tok upcoming';
+              span.textContent = ch;
+              p.appendChild(span);
+
+              const norm = normalizeChar(ch);
+              if (norm) {
+                tokens.push({ char: ch, norm, el: span, lineEl: p });
+              }
+            }
+          }
+        });
+
+        p.addEventListener('click', () => {
+          currentIdx = startTokenIdx;
+          autoFollow = true;
+          floatReturnBtn.classList.remove('visible');
+          updateHighlights();
+          scrollToCurrent(true);
+        });
+
+        lineEls.push({ el: p, startTokenIdx, endTokenIdx: tokens.length - 1 });
+        prompterContent.appendChild(p);
+      });
+    }
+
+    function updateHighlights() {
+      const tailLen = 3;
+      for (let i = 0; i < tokens.length; i++) {
+        const el = tokens[i].el;
+        if (i < currentIdx) {
+          el.className = 'tok spoken';
+        } else if (i === currentIdx) {
+          el.className = 'tok current';
+        } else if (i > currentIdx && i <= currentIdx + tailLen) {
+          el.className = 'tok current-tail';
+        } else {
+          el.className = 'tok upcoming';
+        }
+      }
+
+      lineEls.forEach(info => {
+        if (currentIdx >= info.startTokenIdx && currentIdx <= info.endTokenIdx) {
+          info.el.classList.add('line-active');
+          info.el.classList.remove('line-spoken');
+        } else if (currentIdx > info.endTokenIdx) {
+          info.el.classList.remove('line-active');
+          info.el.classList.add('line-spoken');
+        } else {
+          info.el.classList.remove('line-active', 'line-spoken');
+        }
+      });
+
+      const pct = tokens.length ? Math.min(100, (currentIdx / tokens.length) * 100) : 0;
+      progressFill.style.width = pct.toFixed(1) + '%';
+    }
+
+    function scrollToCurrent(force = false) {
+      if (!tokens.length || (!autoFollow && !force)) return;
+      const targetToken = tokens[Math.min(currentIdx, tokens.length - 1)];
+      if (!targetToken) return;
+
+      const containerRect = prompterScroll.getBoundingClientRect();
+      const elRect = targetToken.el.getBoundingClientRect();
+      const desiredY = containerRect.top + containerRect.height * 0.38;
+      const delta = elRect.top - desiredY;
+
+      if (Math.abs(delta) > 12 || force) {
+        programScrolling = true;
+        prompterScroll.scrollBy({ top: delta, behavior: 'smooth' });
+        clearTimeout(scrollTimer);
+        scrollTimer = setTimeout(() => { programScrolling = false; }, 450);
+      }
+    }
+
+    // Detect manual scrolling to pause auto-follow and show floating return button
+    prompterScroll.addEventListener('scroll', () => {
+      if (programScrolling || !tokens.length) return;
+      const targetToken = tokens[Math.min(currentIdx, tokens.length - 1)];
+      if (!targetToken) return;
+
+      const containerRect = prompterScroll.getBoundingClientRect();
+      const elRect = targetToken.el.getBoundingClientRect();
+      const outOfView = elRect.top < containerRect.top + 40 || elRect.bottom > containerRect.bottom - 40;
+
+      if (outOfView) {
+        autoFollow = false;
+        floatReturnBtn.classList.add('visible');
+      }
+    }, { passive: true });
+
+    // Sliding-window fuzzy matcher
+    function matchSpokenText(spokenRaw) {
+      const spoken = normalizeText(spokenRaw);
+      if (!spoken || tokens.length === 0) return;
+
+      // Use last up to 14 characters for robust context matching
+      const tail = spoken.slice(-14);
+      const searchStart = Math.max(0, currentIdx - 2);
+      const searchEnd = Math.min(tokens.length, currentIdx + lookaheadWindow + 8);
+
+      let bestPos = -1;
+      let bestScore = 0;
+
+      // Try matching suffixes of length 6..2 against the sliding window
+      for (let qLen = Math.min(6, tail.length); qLen >= 2; qLen--) {
+        const gram = tail.slice(-qLen);
+        for (let i = searchStart; i <= searchEnd - qLen; i++) {
+          let matches = 0;
+          for (let j = 0; j < qLen; j++) {
+            if (tokens[i + j].norm === gram[j]) matches++;
+          }
+          const score = matches / qLen;
+          // Prefer exact/high-ratio matches closest to currentIdx
+          if (matches >= Math.min(2, qLen) && score >= 0.75) {
+            const distPenalty = Math.max(0, i - currentIdx) * 0.015;
+            const total = score * qLen - distPenalty;
+            if (total > bestScore) {
+              bestScore = total;
+              bestPos = i + qLen;
+            }
+          }
+        }
+        if (bestPos !== -1 && bestScore >= 2.0) break;
+      }
+
+      if (bestPos !== -1 && bestPos > currentIdx) {
+        currentIdx = Math.min(tokens.length - 1, bestPos);
+        updateHighlights();
+        if (autoFollow) scrollToCurrent(false);
+      }
+    }
+
+    // Web Speech API (100% silent - no audio cues)
+    function initSpeech() {
+      const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+      if (!SpeechRecognition) {
+        alert('您的瀏覽器不支援即時語音辨識，建議使用 Google Chrome 或 Microsoft Edge 開啟此檔案。');
+        return null;
+      }
+      const rec = new SpeechRecognition();
+      rec.continuous = true;
+      rec.interimResults = true;
+      rec.lang = langSelect.value;
+
+      rec.onstart = () => {
+        isListening = true;
+        micStatus.classList.add('listening');
+        micStatusText.textContent = '追蹤中…';
+        toggleMicBtn.textContent = '⏸ 暫停語音';
+      };
+
+      rec.onresult = (event) => {
+        let interim = '';
+        let finalTxt = '';
+        for (let i = event.resultIndex; i < event.results.length; i++) {
+          const res = event.results[i];
+          if (res.isFinal) {
+            finalTxt += res[0].transcript;
+          } else {
+            interim += res[0].transcript;
+          }
+        }
+        const display = (finalTxt || interim).trim();
+        if (display) {
+          liveTranscript.textContent = '「' + display.slice(-24) + '」';
+          matchSpokenText(display);
+        }
+      };
+
+      rec.onerror = (e) => {
+        if (e.error === 'not-allowed') {
+          micStatusText.textContent = '未授權麥克風';
+          isListening = false;
+        }
+      };
+
+      rec.onend = () => {
+        if (isListening) {
+          try { rec.start(); } catch (_) {}
+        } else {
+          micStatus.classList.remove('listening');
+          micStatusText.textContent = '已暫停';
+          toggleMicBtn.textContent = '🎙 開始語音追蹤';
+        }
+      };
+
+      return rec;
+    }
+
+    function startListening() {
+      if (!recognition) recognition = initSpeech();
+      if (!recognition) return;
+      recognition.lang = langSelect.value;
+      isListening = true;
+      try { recognition.start(); } catch (_) {}
+    }
+
+    function stopListening() {
+      isListening = false;
+      if (recognition) {
+        try { recognition.stop(); } catch (_) {}
+      }
+      micStatus.classList.remove('listening');
+      micStatusText.textContent = '待機中';
+      toggleMicBtn.textContent = '🎙 開始語音追蹤';
+    }
+
+    toggleMicBtn.addEventListener('click', () => {
+      if (isListening) stopListening();
+      else startListening();
+    });
+
+    // Keyboard shortcuts
+    window.addEventListener('keydown', (e) => {
+      if (prompterView.style.display !== 'flex') return;
+      if (e.key === 'c' || e.key === 'C') {
+        e.preventDefault();
+        returnToCurrent();
+      } else if (e.code === 'Space') {
+        e.preventDefault();
+        if (isListening) stopListening();
+        else startListening();
+      }
+    });
+  </script>
+</body>
+</html>
