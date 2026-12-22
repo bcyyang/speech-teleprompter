@@ -667,7 +667,7 @@
           <span class="status-dot"></span>
           <span id="mic-status-text">待機中</span>
         </span>
-        <span style="font-size:0.75rem;color:#64748b;padding:2px 6px;border:1px solid #263248;border-radius:6px;">v11</span>
+        <span style="font-size:0.75rem;color:#64748b;padding:2px 6px;border:1px solid #263248;border-radius:6px;">v12</span>
         <span class="timer-pill" id="speech-timer" title="點擊暫停/繼續計時">
           <span id="timer-icon">⏱</span>
           <span id="timer-display">00:00</span>
@@ -1060,9 +1060,7 @@
       }
     }, { passive: true });
 
-    // Sliding-window fuzzy matcher + Global Jump/Skip Re-sync
-    let missCount = 0;
-    let lastJumpAt = 0;
+    // Sliding-window fuzzy matcher (v12: strictly locked to lookaheadWindow, NO global jump)
     function matchSpokenText(spokenRaw) {
       const spoken = normalizeText(spokenRaw);
       if (!spoken || tokens.length === 0) return;
@@ -1070,12 +1068,11 @@
       // Use last up to 16 characters for robust context matching
       const tail = spoken.slice(-16);
       const searchStart = Math.max(0, currentIdx - 2);
-      const searchEnd = Math.min(tokens.length, currentIdx + lookaheadWindow + 8);
+      const searchEnd = Math.min(tokens.length, currentIdx + lookaheadWindow);
 
       let bestPos = -1;
       let bestScore = 0;
 
-      // Pass 1: Local sliding window (normal reading & small skips)
       for (let qLen = Math.min(6, tail.length); qLen >= 2; qLen--) {
         const gram = tail.slice(-qLen);
         for (let i = searchStart; i <= searchEnd - qLen; i++) {
@@ -1097,53 +1094,13 @@
       }
 
       if (bestPos !== -1 && bestPos > currentIdx) {
-        missCount = 0;
         currentIdx = Math.min(tokens.length - 1, bestPos);
         updateHighlights();
         if (autoFollow) scrollToCurrent(false);
-        return;
-      }
-
-      // Pass 2: Global fallback search when speaker jumps/skips a whole paragraph
-      missCount++;
-      const nowJump = Date.now();
-      if (tail.length >= 6 && missCount >= 4 && (nowJump - lastJumpAt) > 2500) {
-        let globalPos = -1;
-        let globalBestScore = 0;
-        const maxQLen = Math.min(8, tail.length);
-        for (let qLen = maxQLen; qLen >= 6; qLen--) {
-          const gram = tail.slice(-qLen);
-          for (let i = 0; i <= tokens.length - qLen; i++) {
-            if (i >= searchStart && i <= searchEnd) continue;
-            let matches = 0;
-            for (let j = 0; j < qLen; j++) {
-              if (tokens[i + j].norm === gram[j]) matches++;
-            }
-            const score = matches / qLen;
-            if (score >= 0.92 && matches >= 6) {
-              const total = matches + score;
-              if (total > globalBestScore) {
-                globalBestScore = total;
-                globalPos = i + qLen;
-              }
-            }
-          }
-          if (globalPos !== -1 && globalBestScore >= 6.8) break;
-        }
-
-        if (globalPos !== -1) {
-          missCount = 0;
-          lastJumpAt = nowJump;
-          currentIdx = Math.min(tokens.length - 1, globalPos);
-          autoFollow = true;
-          floatReturnBtn.classList.remove('visible');
-          updateHighlights();
-          scrollToCurrent(true);
-        }
       }
     }
 
-    // Web Speech API (v11: fast non-looping rebuild, NO auto-scroll when silent)
+    // Web Speech API (v12: fast non-looping rebuild, NO auto-scroll when silent, NO global jump)
     let restartTimer = null;
     let watchdogTimer = null;
     let restartAttempts = 0;
