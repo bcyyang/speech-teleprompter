@@ -680,7 +680,7 @@
           <span class="status-dot"></span>
           <span id="mic-status-text">待機中</span>
         </span>
-        <span style="font-size:0.75rem;color:#64748b;padding:2px 6px;border:1px solid #263248;border-radius:6px;">v12.1</span>
+        <span style="font-size:0.75rem;color:#64748b;padding:2px 6px;border:1px solid #263248;border-radius:6px;">v12.2</span>
         <span class="timer-pill" id="speech-timer" title="點擊暫停/繼續計時">
           <span id="timer-icon">⏱</span>
           <span id="timer-display">00:00</span>
@@ -1125,17 +1125,27 @@
       return 0;
     }
 
-    function matchSpokenText(spokenRaw) {
+    let lastMatchAt = 0;
+
+    function matchSpokenText(spokenRaw, isFinalResult = false) {
       const spoken = normalizeText(spokenRaw);
       if (!spoken || tokens.length === 0) return;
 
-      const tail = spoken.slice(-16);
+      const now = Date.now();
+      // Guard 1: avoid premature jumps from noisy interim fragments
+      const tail = spoken.slice(-14);
       const searchStart = currentIdx;
-      const searchEnd = Math.min(tokens.length, currentIdx + Math.max(lookaheadWindow, 36));
+      const maxAhead = Math.max(8, Math.min(lookaheadWindow, 22));
+      const searchEnd = Math.min(tokens.length, currentIdx + maxAhead);
       let bestPos = -1;
       let bestScore = 0;
 
-      for (let qLen = Math.min(6, tail.length); qLen >= 2; qLen--) {
+      // Require longer n-grams for interim results; allow 2-3 chars only on final results
+      const minQLen = isFinalResult ? 2 : 3;
+      const maxQLen = Math.min(6, tail.length);
+      if (maxQLen < minQLen) return;
+
+      for (let qLen = maxQLen; qLen >= minQLen; qLen--) {
         const gram = tail.slice(-qLen);
         for (let i = searchStart; i <= searchEnd - qLen; i++) {
           let matches = 0;
@@ -1143,19 +1153,27 @@
             if (tokens[i + j].norm === gram[j]) matches++;
           }
           const score = matches / qLen;
-          if (matches >= Math.min(2, qLen) && score >= 0.75) {
-            const weighted = score * qLen - (i - searchStart) * 0.015;
+          const minMatches = qLen >= 4 ? 3 : 2;
+          if (matches >= minMatches && score >= 0.8) {
+            // Strong proximity penalty so nearby words win over ahead lines
+            const dist = i - searchStart;
+            const weighted = score * qLen - dist * 0.14;
             if (weighted > bestScore) {
               bestScore = weighted;
               bestPos = i + qLen;
             }
           }
         }
-        if (bestPos !== -1 && bestScore >= 2.4) break;
+        if (bestPos !== -1 && bestScore >= 3.0) break;
       }
 
       if (bestPos !== -1 && bestPos > currentIdx) {
-        currentIdx = Math.min(tokens.length - 1, bestPos);
+        const jumpDist = bestPos - currentIdx;
+        // Guard 2: rate-limit big jumps and cap per-event advance so it never shoots past upcoming lines
+        if (!isFinalResult && jumpDist > 8 && now - lastMatchAt < 900) return;
+        const cappedPos = Math.min(bestPos, currentIdx + (isFinalResult ? 24 : 12));
+        currentIdx = Math.min(tokens.length - 1, cappedPos);
+        lastMatchAt = now;
         updateHighlights();
         saveCheckpoint();
         if (autoFollow) scrollToCurrent(false);
@@ -1268,7 +1286,11 @@
         const display = (finalTxt || interim).trim();
         if (display) {
           liveTranscript.textContent = '「' + display.slice(-24) + '」';
-          matchSpokenText(display);
+          if (finalTxt.trim()) {
+            matchSpokenText(finalTxt.trim(), true);
+          } else if (interim.trim().length >= 4) {
+            matchSpokenText(interim.trim(), false);
+          }
         }
       };
 
