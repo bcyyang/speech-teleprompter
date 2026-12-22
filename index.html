@@ -667,7 +667,7 @@
           <span class="status-dot"></span>
           <span id="mic-status-text">待機中</span>
         </span>
-        <span style="font-size:0.75rem;color:#64748b;padding:2px 6px;border:1px solid #263248;border-radius:6px;">v10</span>
+        <span style="font-size:0.75rem;color:#64748b;padding:2px 6px;border:1px solid #263248;border-radius:6px;">v11</span>
         <span class="timer-pill" id="speech-timer" title="點擊暫停/繼續計時">
           <span id="timer-icon">⏱</span>
           <span id="timer-display">00:00</span>
@@ -1143,21 +1143,18 @@
       }
     }
 
-    // Web Speech API (v9: fast non-looping rebuild + seamless cruise fallback so screen never freezes)
+    // Web Speech API (v11: fast non-looping rebuild, NO auto-scroll when silent)
     let restartTimer = null;
     let watchdogTimer = null;
-    let cruiseTimer = null;
     let restartAttempts = 0;
     let lastResultAt = 0;
     let lastSessionStartAt = 0;
     let activeRecId = 0;
     let manualStop = false;
-    let speechGapActive = false;
 
     function clearSpeechTimers() {
       if (restartTimer) { clearTimeout(restartTimer); restartTimer = null; }
       if (watchdogTimer) { clearInterval(watchdogTimer); watchdogTimer = null; }
-      if (cruiseTimer) { clearInterval(cruiseTimer); cruiseTimer = null; }
     }
 
     function destroyRecognition() {
@@ -1175,25 +1172,6 @@
       }
     }
 
-    function startCruiseFallback() {
-      if (cruiseTimer) clearInterval(cruiseTimer);
-      // Gentle auto-advance (~3.3 chars/sec) ONLY while speech API is reconnecting / silent
-      cruiseTimer = setInterval(() => {
-        if (!isListening || manualStop || !tokens.length) return;
-        const gapMs = Date.now() - lastResultAt;
-        if (lastResultAt > 0 && gapMs > 1800) {
-          speechGapActive = true;
-          if (autoFollow && currentIdx < tokens.length - 1) {
-            currentIdx = Math.min(tokens.length - 1, currentIdx + 1);
-            updateHighlights();
-            scrollToCurrent(false);
-          }
-        } else {
-          speechGapActive = false;
-        }
-      }, 300);
-    }
-
     function startWatchdog() {
       if (watchdogTimer) clearInterval(watchdogTimer);
       watchdogTimer = setInterval(() => {
@@ -1203,11 +1181,7 @@
         const sinceStart = lastSessionStartAt > 0 ? now - lastSessionStartAt : 0;
 
         if (micStatus.classList.contains('listening')) {
-          if (speechGapActive) {
-            micStatusText.textContent = `等速補位 (${sinceResult}s)`;
-          } else {
-            micStatusText.textContent = '追蹤中…';
-          }
+          micStatusText.textContent = sinceResult >= 4 ? `聆聽中 (${sinceResult}s)` : '追蹤中…';
         }
 
         // Only rebuild if genuinely no result for >= 7s after session started
@@ -1262,7 +1236,6 @@
       rec.onresult = (event) => {
         if (myId !== activeRecId) return;
         lastResultAt = Date.now();
-        speechGapActive = false;
         let interim = '';
         let finalTxt = '';
         for (let i = event.resultIndex; i < event.results.length; i++) {
@@ -1323,7 +1296,6 @@
     function startListening() {
       manualStop = false;
       isListening = true;
-      speechGapActive = false;
       const now = Date.now();
       lastResultAt = now;
       lastSessionStartAt = now;
@@ -1332,13 +1304,11 @@
       toggleMicBtn.textContent = '⏸ 暫停語音';
       mountRecognition();
       startWatchdog();
-      startCruiseFallback();
     }
 
     function stopListening() {
       manualStop = true;
       isListening = false;
-      speechGapActive = false;
       clearSpeechTimers();
       destroyRecognition();
       micStatus.classList.remove('listening');
