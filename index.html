@@ -352,6 +352,19 @@
       opacity: 0.5;
     }
 
+    .script-line:active {
+      background: rgba(56, 189, 248, 0.12);
+    }
+
+    @keyframes jumpFlash {
+      0% { background: rgba(251, 191, 36, 0.34); }
+      100% { background: rgba(255, 255, 255, 0.045); }
+    }
+
+    .script-line.line-jump-flash {
+      animation: jumpFlash 0.65s ease-out;
+    }
+
     .speaker-badge {
       display: inline-block;
       font-size: 0.55em;
@@ -552,10 +565,6 @@
         <label for="lookahead-range">句首偵測範圍：<strong id="lookahead-val">18字</strong></label>
         <input id="lookahead-range" type="range" min="8" max="35" step="1" value="18" />
       </div>
-      <div class="setting-item">
-        <label for="pace-range">溫和定速：<strong id="pace-val">3.2 字/秒</strong></label>
-        <input id="pace-range" type="range" min="1.5" max="6.0" step="0.1" value="3.2" />
-      </div>
     </div>
 
     <textarea id="script-input" spellcheck="false">合： 各位弟兄姊妹平安！
@@ -671,7 +680,7 @@
           <span class="status-dot"></span>
           <span id="mic-status-text">待機中</span>
         </span>
-        <span style="font-size:0.75rem;color:#64748b;padding:2px 6px;border:1px solid #263248;border-radius:6px;">v13</span>
+        <span style="font-size:0.75rem;color:#64748b;padding:2px 6px;border:1px solid #263248;border-radius:6px;">v12.1</span>
         <span class="timer-pill" id="speech-timer" title="點擊暫停/繼續計時">
           <span id="timer-icon">⏱</span>
           <span id="timer-display">00:00</span>
@@ -680,9 +689,6 @@
       </div>
       <div class="topbar-right">
         <span class="live-transcript" id="live-transcript">辨識即時文字會顯示在這裡…</span>
-        <button class="btn btn-secondary btn-sm" id="pace-down-btn" type="button" title="放慢定速 ([)">慢</button>
-        <span id="pace-badge" style="font-size:0.82rem;color:#cbd5e1;min-width:58px;text-align:center;">3.2字/秒</span>
-        <button class="btn btn-secondary btn-sm" id="pace-up-btn" type="button" title="加快定速 (])">快</button>
         <button class="btn btn-secondary btn-sm" id="font-down-btn" type="button" title="縮小字體">A-</button>
         <button class="btn btn-secondary btn-sm" id="font-up-btn" type="button" title="放大字體">A+</button>
         <button class="btn btn-secondary btn-sm" id="fullscreen-btn" type="button" title="切換全螢幕 (F)">⛶ 全螢幕</button>
@@ -700,7 +706,7 @@
     </div>
 
     <button id="float-return-btn" type="button">🎯 回到剛剛念的地方 (C)</button>
-    <div class="hint-footer">快捷鍵：Space 暫停/繼續 ｜ [ / ] 調整定速 ｜ C 回到剛剛念的地方 ｜ F 全螢幕 ｜ 點擊任一行直接從該行觸發</div>
+    <div class="hint-footer">快捷鍵：Space 開始/暫停語音 ｜ ↓/↑ 跳下一段/上一段 ｜ C 回到剛剛念的地方 ｜ F 全螢幕 ｜ 點擊任一行直接跳轉</div>
   </div>
 
   <script>
@@ -801,11 +807,6 @@
     const fontSizeVal = document.getElementById('font-size-val');
     const lookaheadRange = document.getElementById('lookahead-range');
     const lookaheadVal = document.getElementById('lookahead-val');
-    const paceRange = document.getElementById('pace-range');
-    const paceVal = document.getElementById('pace-val');
-    const paceDownBtn = document.getElementById('pace-down-btn');
-    const paceUpBtn = document.getElementById('pace-up-btn');
-    const paceBadge = document.getElementById('pace-badge');
     const resetSampleBtn = document.getElementById('reset-sample-btn');
     const enterPrompterBtn = document.getElementById('enter-prompter-btn');
 
@@ -824,15 +825,16 @@
     const prompterContent = document.getElementById('prompter-content');
 
     // Init
-    scriptInput.value = DEFAULT_SCRIPT;
+    const STORAGE_KEY_SCRIPT = 'teleprompter_v12_script_v1';
+    const STORAGE_KEY_IDX = 'teleprompter_v12_idx_v1';
+    try {
+      const savedScript = localStorage.getItem(STORAGE_KEY_SCRIPT);
+      scriptInput.value = savedScript || DEFAULT_SCRIPT;
+    } catch (_) {
+      scriptInput.value = DEFAULT_SCRIPT;
+    }
     let fontSize = parseInt(fontSizeRange.value, 10);
     let lookaheadWindow = parseInt(lookaheadRange.value, 10);
-    let cruiseCps = parseFloat(paceRange.value); // gentle cruise chars/sec
-    let cruiseLineIdx = -1; // active line being cruised
-    let cruiseLineEndIdx = -1;
-    let cruiseTimer = null;
-    let cruiseAccum = 0;
-    let cruiseLastTs = 0;
 
     // State
     let tokens = [];      // { char, norm, el, lineIdx }
@@ -857,26 +859,7 @@
       lookaheadVal.textContent = lookaheadWindow + '字';
     });
 
-    function syncPaceUI() {
-      paceRange.value = cruiseCps.toFixed(1);
-      paceVal.textContent = cruiseCps.toFixed(1) + ' 字/秒';
-      paceBadge.textContent = cruiseCps.toFixed(1) + '字/秒';
-    }
 
-    paceRange.addEventListener('input', () => {
-      cruiseCps = parseFloat(paceRange.value);
-      syncPaceUI();
-    });
-
-    paceDownBtn.addEventListener('click', () => {
-      cruiseCps = Math.max(1.5, Math.round((cruiseCps - 0.3) * 10) / 10);
-      syncPaceUI();
-    });
-
-    paceUpBtn.addEventListener('click', () => {
-      cruiseCps = Math.min(6.0, Math.round((cruiseCps + 0.3) * 10) / 10);
-      syncPaceUI();
-    });
 
     resetSampleBtn.addEventListener('click', () => {
       scriptInput.value = DEFAULT_SCRIPT;
@@ -1027,10 +1010,21 @@
           floatReturnBtn.classList.remove('visible');
           updateHighlights();
           scrollToCurrent(true);
-          if (isListening && !manualStop) {
-            startLineCruise(findLineByToken(startTokenIdx), startTokenIdx);
+          saveCheckpoint();
+          // Visual feedback pulse on the clicked line
+          p.classList.remove('line-jump-flash');
+          void p.offsetWidth;
+          p.classList.add('line-jump-flash');
+          // Automatically resume / reconnect voice tracking from this line
+          if (!isListening || manualStop) {
+            startListening();
           } else {
-            stopCruise();
+            lastResultAt = Date.now();
+            restartAttempts = 0;
+            if (micStatus.classList.contains('listening')) {
+              micStatusText.textContent = '已跳轉，追蹤中…';
+            }
+            scheduleRebuild(80);
           }
         });
 
@@ -1104,129 +1098,71 @@
       }
     }, { passive: true });
 
-    // Line-head voice trigger + gentle fixed-pace cruise (v13)
-    function findLineByToken(idx) {
+    // Sliding-window fuzzy matcher (v12-safe: locked to lookaheadWindow, NO global jump, plus checkpoint save)
+    function saveCheckpoint() {
+      try {
+        localStorage.setItem(STORAGE_KEY_SCRIPT, scriptInput.value);
+        localStorage.setItem(STORAGE_KEY_IDX, String(currentIdx));
+      } catch (_) {}
+    }
+
+    function jumpToLine(lineIdx) {
+      if (lineIdx < 0 || lineIdx >= lineEls.length) return;
+      currentIdx = lineEls[lineIdx].startTokenIdx;
+      autoFollow = true;
+      floatReturnBtn.classList.remove('visible');
+      updateHighlights();
+      scrollToCurrent(true);
+      saveCheckpoint();
+    }
+
+    function findCurrentLineIdx() {
       for (let i = 0; i < lineEls.length; i++) {
-        if (idx >= lineEls[i].startTokenIdx && idx <= lineEls[i].endTokenIdx) {
+        if (currentIdx >= lineEls[i].startTokenIdx && currentIdx <= lineEls[i].endTokenIdx) {
           return i;
         }
       }
-      return -1;
+      return 0;
     }
 
-    function stopCruise() {
-      if (cruiseTimer) {
-        cancelAnimationFrame(cruiseTimer);
-        cruiseTimer = null;
-      }
-      cruiseLastTs = 0;
-      cruiseAccum = 0;
-    }
-
-    function startLineCruise(lineIdx, startAtIdx) {
-      if (lineIdx < 0 || lineIdx >= lineEls.length) return;
-      const info = lineEls[lineIdx];
-      cruiseLineIdx = lineIdx;
-      cruiseLineEndIdx = info.endTokenIdx;
-      if (typeof startAtIdx === 'number') {
-        currentIdx = Math.max(info.startTokenIdx, Math.min(info.endTokenIdx, startAtIdx));
-      }
-      updateHighlights();
-      if (autoFollow) scrollToCurrent(false);
-
-      if (cruiseTimer) return;
-      cruiseLastTs = performance.now();
-      cruiseAccum = 0;
-
-      function tick(now) {
-        if (!isListening || manualStop || !autoFollow) {
-          stopCruise();
-          return;
-        }
-        const dt = Math.min(0.25, (now - cruiseLastTs) / 1000);
-        cruiseLastTs = now;
-        cruiseAccum += dt * cruiseCps;
-
-        if (cruiseAccum >= 1) {
-          const step = Math.floor(cruiseAccum);
-          cruiseAccum -= step;
-          if (currentIdx < cruiseLineEndIdx) {
-            currentIdx = Math.min(cruiseLineEndIdx, currentIdx + step);
-            updateHighlights();
-            scrollToCurrent(false);
-          } else {
-            // Reached end of this line: hold gently and wait for next line's head trigger
-            stopCruise();
-            if (micStatus.classList.contains('listening')) {
-              micStatusText.textContent = '等待下一句開頭…';
-            }
-            return;
-          }
-        }
-        cruiseTimer = requestAnimationFrame(tick);
-      }
-
-      if (micStatus.classList.contains('listening')) {
-        micStatusText.textContent = '定速走稿中';
-      }
-      cruiseTimer = requestAnimationFrame(tick);
-    }
-
-    // Only triggers on the START (head) of the current or next 2 lines within lookaheadWindow
     function matchSpokenText(spokenRaw) {
       const spoken = normalizeText(spokenRaw);
       if (!spoken || tokens.length === 0) return;
 
-      const tail = spoken.slice(-14);
-      const curLine = findLineByToken(currentIdx);
-      const startLine = Math.max(0, curLine);
-      const endLine = Math.min(lineEls.length - 1, curLine + 2);
-
-      let matchedLine = -1;
-      let matchedPos = -1;
+      const tail = spoken.slice(-16);
+      const searchStart = currentIdx;
+      const searchEnd = Math.min(tokens.length, currentIdx + Math.max(lookaheadWindow, 36));
+      let bestPos = -1;
       let bestScore = 0;
 
-      // Check the head (first ~lookaheadWindow chars) of the current and next 2 lines
-      for (let li = startLine; li <= endLine; li++) {
-        const info = lineEls[li];
-        const headStart = info.startTokenIdx;
-        const headEnd = Math.min(info.endTokenIdx + 1, headStart + lookaheadWindow);
-        const headLen = headEnd - headStart;
-        if (headLen < 2) continue;
-
-        for (let qLen = Math.min(5, tail.length, headLen); qLen >= 2; qLen--) {
-          const gram = tail.slice(-qLen);
-          for (let i = headStart; i <= headEnd - qLen; i++) {
-            let matches = 0;
-            for (let j = 0; j < qLen; j++) {
-              if (tokens[i + j].norm === gram[j]) matches++;
-            }
-            const score = matches / qLen;
-            if (matches >= Math.min(2, qLen) && score >= 0.75) {
-              // Favor starting near the very beginning of the next line
-              const isNextLine = li > curLine;
-              const bonus = isNextLine ? 0.6 : 0;
-              const total = score * qLen + bonus;
-              if (total > bestScore) {
-                bestScore = total;
-                matchedLine = li;
-                matchedPos = i + qLen;
-              }
+      for (let qLen = Math.min(6, tail.length); qLen >= 2; qLen--) {
+        const gram = tail.slice(-qLen);
+        for (let i = searchStart; i <= searchEnd - qLen; i++) {
+          let matches = 0;
+          for (let j = 0; j < qLen; j++) {
+            if (tokens[i + j].norm === gram[j]) matches++;
+          }
+          const score = matches / qLen;
+          if (matches >= Math.min(2, qLen) && score >= 0.75) {
+            const weighted = score * qLen - (i - searchStart) * 0.015;
+            if (weighted > bestScore) {
+              bestScore = weighted;
+              bestPos = i + qLen;
             }
           }
-          if (matchedLine !== -1 && bestScore >= 2.2) break;
         }
+        if (bestPos !== -1 && bestScore >= 2.4) break;
       }
 
-      if (matchedLine !== -1) {
-        // Trigger cruise for that line!
-        if (matchedLine !== cruiseLineIdx || !cruiseTimer || matchedPos > currentIdx + 2) {
-          startLineCruise(matchedLine, Math.max(currentIdx, matchedPos));
-        }
+      if (bestPos !== -1 && bestPos > currentIdx) {
+        currentIdx = Math.min(tokens.length - 1, bestPos);
+        updateHighlights();
+        saveCheckpoint();
+        if (autoFollow) scrollToCurrent(false);
       }
     }
 
-    // Web Speech API (v13: line-head trigger + gentle fixed-pace cruise)
+    // Web Speech API (v12.1: tap any line to jump & auto-reconnect tracking)
     let restartTimer = null;
     let watchdogTimer = null;
     let restartAttempts = 0;
@@ -1392,7 +1328,6 @@
     function stopListening() {
       manualStop = true;
       isListening = false;
-      stopCruise();
       clearSpeechTimers();
       destroyRecognition();
       micStatus.classList.remove('listening');
@@ -1501,14 +1436,12 @@
       if (e.key === 'c' || e.key === 'C') {
         e.preventDefault();
         returnToCurrent();
-      } else if (e.key === '[') {
+      } else if (e.key === 'ArrowDown' || e.key === 'PageDown') {
         e.preventDefault();
-        cruiseCps = Math.max(1.5, Math.round((cruiseCps - 0.3) * 10) / 10);
-        syncPaceUI();
-      } else if (e.key === ']') {
+        jumpToLine(Math.min(lineEls.length - 1, findCurrentLineIdx() + 1));
+      } else if (e.key === 'ArrowUp' || e.key === 'PageUp') {
         e.preventDefault();
-        cruiseCps = Math.min(6.0, Math.round((cruiseCps + 0.3) * 10) / 10);
-        syncPaceUI();
+        jumpToLine(Math.max(0, findCurrentLineIdx() - 1));
       } else if (e.key === 'f' || e.key === 'F') {
         e.preventDefault();
         toggleFullscreen();
