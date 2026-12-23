@@ -594,7 +594,7 @@
           <span class="status-dot"></span>
           <span id="mic-status-text">待機中</span>
         </span>
-        <span style="font-size:0.75rem;color:#64748b;padding:2px 6px;border:1px solid #263248;border-radius:6px;">v12.7</span>
+        <span style="font-size:0.75rem;color:#64748b;padding:2px 6px;border:1px solid #263248;border-radius:6px;">v12.8</span>
         <span class="timer-pill" id="speech-timer" title="點擊開始/暫停計時">
           <span id="timer-icon">⏱</span>
           <span id="timer-display">00:00</span>
@@ -602,7 +602,6 @@
         </span>
       </div>
       <div class="topbar-right">
-        <span class="live-transcript" id="live-transcript">辨識即時文字會顯示在這裡…</span>
         <button class="btn btn-secondary btn-sm" id="font-down-btn" type="button" title="縮小字體">A-</button>
         <button class="btn btn-secondary btn-sm" id="font-up-btn" type="button" title="放大字體">A+</button>
         <button class="btn btn-secondary btn-sm" id="fullscreen-btn" type="button" title="切換全螢幕 (F)">⛶ 全螢幕</button>
@@ -868,7 +867,7 @@
       saveCheckpoint();
 
       // Clear residual interim text & match cooldown so old fragments won't jump ahead
-      liveTranscript.textContent = '已從此處重啟辨識…';
+      if (liveTranscript) liveTranscript.textContent = '已從此處重啟辨識…';
       lastMatchAt = 0;
 
       // Visual feedback pulse on the clicked line
@@ -1237,7 +1236,7 @@
         }
         const display = (finalTxt || interim).trim();
         if (display) {
-          liveTranscript.textContent = '「' + display.slice(-24) + '」';
+          if (liveTranscript) liveTranscript.textContent = '「' + display.slice(-24) + '」';
           if (finalTxt.trim()) {
             matchSpokenText(finalTxt.trim(), true);
           } else if (interim.trim().length >= 4) {
