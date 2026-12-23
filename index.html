@@ -594,8 +594,8 @@
           <span class="status-dot"></span>
           <span id="mic-status-text">待機中</span>
         </span>
-        <span style="font-size:0.75rem;color:#64748b;padding:2px 6px;border:1px solid #263248;border-radius:6px;">v12.5</span>
-        <span class="timer-pill" id="speech-timer" title="點擊暫停/繼續計時">
+        <span style="font-size:0.75rem;color:#64748b;padding:2px 6px;border:1px solid #263248;border-radius:6px;">v12.6</span>
+        <span class="timer-pill" id="speech-timer" title="點擊開始/暫停計時">
           <span id="timer-icon">⏱</span>
           <span id="timer-display">00:00</span>
           <button class="timer-reset-btn" id="timer-reset-btn" type="button" title="歸零計時">↺</button>
@@ -806,8 +806,7 @@
       autoFollow = true;
       updateHighlights();
       scrollToCurrent(true);
-      resetTimer();
-      startTimer();
+      resetTimer(false);
       startListening();
     });
 
@@ -1387,11 +1386,11 @@
       timerInterval = null;
     }
 
-    function resetTimer() {
+    function resetTimer(autoStart = false) {
       pauseTimer();
       timerSeconds = 0;
       timerDisplay.textContent = '00:00';
-      if (isListening) startTimer();
+      if (autoStart) startTimer();
     }
 
     speechTimerEl.addEventListener('click', (e) => {
