@@ -594,7 +594,7 @@
           <span class="status-dot"></span>
           <span id="mic-status-text">待機中</span>
         </span>
-        <span style="font-size:0.75rem;color:#64748b;padding:2px 6px;border:1px solid #263248;border-radius:6px;">v12.6</span>
+        <span style="font-size:0.75rem;color:#64748b;padding:2px 6px;border:1px solid #263248;border-radius:6px;">v12.7</span>
         <span class="timer-pill" id="speech-timer" title="點擊開始/暫停計時">
           <span id="timer-icon">⏱</span>
           <span id="timer-display">00:00</span>
@@ -1089,17 +1089,19 @@
       const searchStart = currentIdx;
       const maxAhead = Math.max(8, Math.min(lookaheadWindow, 22));
       const searchEnd = Math.min(tokens.length, currentIdx + maxAhead);
-      let bestPos = -1;
-      let bestScore = 0;
 
       // Require longer n-grams for interim results; allow 2-3 chars only on final results
       const minQLen = isFinalResult ? 2 : 3;
       const maxQLen = Math.min(6, tail.length);
       if (maxQLen < minQLen) return;
 
-      for (let qLen = maxQLen; qLen >= minQLen; qLen--) {
-        const gram = tail.slice(-qLen);
-        for (let i = searchStart; i <= searchEnd - qLen; i++) {
+      // Always prefer the FIRST (earliest) occurrence closest to currentIdx so repeated words
+      // in the next sentence never cause the cursor to jump ahead.
+      let bestPos = -1;
+      for (let i = searchStart; i <= searchEnd - minQLen; i++) {
+        let matchedEnd = -1;
+        for (let qLen = Math.min(maxQLen, searchEnd - i); qLen >= minQLen; qLen--) {
+          const gram = tail.slice(-qLen);
           let matches = 0;
           for (let j = 0; j < qLen; j++) {
             if (tokens[i + j].norm === gram[j]) matches++;
@@ -1107,16 +1109,14 @@
           const score = matches / qLen;
           const minMatches = qLen >= 4 ? 3 : 2;
           if (matches >= minMatches && score >= 0.8) {
-            // Strong proximity penalty so nearby words win over ahead lines
-            const dist = i - searchStart;
-            const weighted = score * qLen - dist * 0.14;
-            if (weighted > bestScore) {
-              bestScore = weighted;
-              bestPos = i + qLen;
-            }
+            matchedEnd = i + qLen;
+            break; // take the longest match at this earliest position i
           }
         }
-        if (bestPos !== -1 && bestScore >= 3.0) break;
+        if (matchedEnd !== -1) {
+          bestPos = matchedEnd;
+          break; // STOP at the very first (earliest) matching occurrence!
+        }
       }
 
       if (bestPos !== -1 && bestPos > currentIdx) {
